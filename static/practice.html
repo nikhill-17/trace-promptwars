@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Practice Question | Trace AI Learning Companion</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/practice.js" defer></script>
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+    <header>
+      <div class="brand-group">
+        <a href="/" class="brand">trace<span> *</span></a>
+        <span class="tagline">AI Learning Companion · Teach, Don't Tell</span>
+      </div>
+      <nav aria-label="Learning stages">
+        <ol class="stepper">
+          <li><a href="/" class="step-link">1. Start</a></li>
+          <li><a href="/study" class="step-link">2. Study</a></li>
+          <li><a href="/practice" class="step-link" aria-current="page">3. Practice</a></li>
+        </ol>
+      </nav>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <div class="stack">
+        <section class="card" aria-labelledby="practice-heading">
+          <div class="problem-top">
+            <div>
+              <div class="eyebrow">Level 3 · Practice Question</div>
+              <h1 id="practice-heading">Locate the target element</h1>
+            </div>
+            <div class="target-chip">
+              <span>Target</span>
+              <strong id="target">31</strong>
+            </div>
+          </div>
+
+          <div class="array-grid" id="array" role="group" aria-label="Sorted array values and indices"></div>
+
+          <div class="actions">
+            <div class="action-cluster">
+              <button type="button" class="secondary" id="generate">Generate New Array</button>
+              <button type="button" class="secondary" id="default-problem">Use Card Array</button>
+              <a href="/study" class="btn secondary">← Review Concept Card</a>
+            </div>
+            <button type="button" class="secondary" id="reset">Start New Run</button>
+          </div>
+
+          <details>
+            <summary>What your trace should include (5 checkpoints)</summary>
+            <ol class="task-list">
+              <li>The initial values of <code>low</code> and <code>high</code>.</li>
+              <li>The <code>mid</code> index and corresponding array element in every iteration.</li>
+              <li>How <code>low</code> or <code>high</code> changes after each comparison.</li>
+              <li>The final index at which the target is found.</li>
+              <li>The number of middle elements inspected.</li>
+            </ol>
+          </details>
+        </section>
+
+        <section class="card" aria-labelledby="tutor-heading">
+          <h2 id="tutor-heading" class="visually-hidden">AI Tutoring Session</h2>
+          <div class="status-bar" aria-label="Run progress">
+            <span class="pill" id="turns">0 / 3 turns</span>
+            <span class="pill" id="hints">0 / 2 hints</span>
+            <span class="pill" id="clarifications">0 / 1 clarification</span>
+            <span class="pill" id="connection">Checking AI connection…</span>
+          </div>
+
+          <div class="messages" id="messages" aria-live="polite" aria-atomic="false"></div>
+
+          <form id="tutor-form" novalidate>
+            <div class="field-group">
+              <label for="attempt">Your explanation or question</label>
+              <textarea
+                id="attempt"
+                name="attempt"
+                maxlength="8000"
+                aria-describedby="attempt-help"
+                placeholder="Start with low = 0, high = 8, then trace each mid and boundary update..."
+              ></textarea>
+              <p class="help-text" id="attempt-help">
+                Every submission uses 1 turn (max 3). Tip: press Ctrl+Enter (or Cmd+Enter) to submit.
+              </p>
+            </div>
+            <div class="actions">
+              <button type="button" class="secondary" id="solution">Show Solution</button>
+              <button type="submit" id="send">Submit Attempt</button>
+            </div>
+          </form>
+
+          <div class="loading-row" id="loading" hidden>
+            <progress aria-label="Evaluating your attempt"></progress>
+            <span>Evaluating against Concept Card…</span>
+          </div>
+
+          <div class="error-banner" id="error" role="alert"></div>
+
+          <section class="summary-card" id="summary" hidden aria-labelledby="summary-heading"></section>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      No login or personal data required. Practice runs live in temporary session state with
+      server-side AI evaluation.
+    </footer>
+  </body>
+</html>

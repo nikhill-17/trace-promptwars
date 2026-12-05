@@ -11,6 +11,22 @@
       "destination": "/api/index?route=/"
     },
     {
+      "source": "/study",
+      "destination": "/api/index?route=/study"
+    },
+    {
+      "source": "/practice",
+      "destination": "/api/index?route=/practice"
+    },
+    {
+      "source": "/styles.css",
+      "destination": "/api/index?route=/styles.css"
+    },
+    {
+      "source": "/practice.js",
+      "destination": "/api/index?route=/practice.js"
+    },
+    {
       "source": "/api/(health|run|turn)",
       "destination": "/api/index?route=/api/$1"
     }

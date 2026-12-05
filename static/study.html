@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Study Concept Card | Trace AI Learning Companion</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+    <header>
+      <div class="brand-group">
+        <a href="/" class="brand">trace<span> *</span></a>
+        <span class="tagline">AI Learning Companion · Teach, Don't Tell</span>
+      </div>
+      <nav aria-label="Learning stages">
+        <ol class="stepper">
+          <li><a href="/" class="step-link">1. Start</a></li>
+          <li><a href="/study" class="step-link" aria-current="page">2. Study</a></li>
+          <li><a href="/practice" class="step-link">3. Practice</a></li>
+        </ol>
+      </nav>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <section class="card" aria-labelledby="study-heading">
+        <div class="eyebrow">Level 2 · Study Concept Card</div>
+        <h1 id="study-heading">Binary Search Essentials</h1>
+        <p class="intro">
+          <strong>Learning objective:</strong> Explain how Binary Search works on a sorted array,
+          trace changes to its search boundaries, and identify the position of a target element.
+        </p>
+
+        <div class="study-block">
+          <h2>How Binary Search works</h2>
+          <ol>
+            <li>Initialise <code>low = 0</code> (first index) and <code>high = n - 1</code> (last index).</li>
+            <li>Calculate the middle index: <code>mid = floor((low + high) / 2)</code>.</li>
+            <li>
+              Compare <code>array[mid]</code> with <code>target</code>:
+              <ul>
+                <li>If equal, the target has been found at index <code>mid</code>.</li>
+                <li>If <code>array[mid] &lt; target</code>, search the right half by setting <code>low = mid + 1</code>.</li>
+                <li>If <code>array[mid] &gt; target</code>, search the left half by setting <code>high = mid - 1</code>.</li>
+              </ul>
+            </li>
+            <li>Repeat while <code>low &lt;= high</code>.</li>
+            <li>If <code>low &gt; high</code>, the target is not present.</li>
+          </ol>
+        </div>
+
+        <div class="study-block">
+          <h2>Important rules to remember</h2>
+          <ul>
+            <li>The input array must be sorted in ascending order with zero-based indexing.</li>
+            <li>Each iteration eliminates approximately half of the remaining range.</li>
+            <li>Time complexity is <code>O(log n)</code>; iterative auxiliary space is <code>O(1)</code>.</li>
+            <li>All elements on this card are distinct.</li>
+          </ul>
+        </div>
+
+        <div class="actions">
+          <a href="/" class="btn secondary">← Back to Start</a>
+          <a href="/practice" class="btn">Go to Practice Question →</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      No login or personal data required. Practice runs live in temporary session state with
+      server-side AI evaluation.
+    </footer>
+  </body>
+</html>

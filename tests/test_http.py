@@ -79,10 +79,28 @@ class HTTPIntegrationTests(unittest.TestCase):
         self.assertEqual(headers.get("X-Frame-Options"), "DENY")
         self.assertEqual(headers.get("Referrer-Policy"), "no-referrer")
         self.assertIn("Content-Security-Policy", headers)
-        self.assertIn("Binary Search", html)
         self.assertIn("Start Your Journey", html)
-        self.assertIn("Binary Search Essentials", html)
-        self.assertIn("Locate the target element", html)
+        self.assertIn('href="/study"', html)
+
+        study_status, _, study_html = _dispatch(_TestHandler, "GET", "/study")
+        self.assertEqual(study_status, 200)
+        self.assertIn("Binary Search Essentials", study_html)
+        self.assertIn('href="/practice"', study_html)
+
+        practice_status, _, practice_html = _dispatch(_TestHandler, "GET", "/practice")
+        self.assertEqual(practice_status, 200)
+        self.assertIn("Locate the target element", practice_html)
+        self.assertIn('src="/practice.js"', practice_html)
+
+        css_status, css_headers, css = _dispatch(_TestHandler, "GET", "/styles.css")
+        self.assertEqual(css_status, 200)
+        self.assertIn("text/css", css_headers.get("Content-Type", ""))
+        self.assertIn(".score-badge", css)
+
+        js_status, js_headers, js = _dispatch(_TestHandler, "GET", "/practice.js")
+        self.assertEqual(js_status, 200)
+        self.assertIn("javascript", js_headers.get("Content-Type", ""))
+        self.assertIn("/api/turn", js)
 
         h_status, _, h_body = _dispatch(_TestHandler, "GET", "/api/health")
         self.assertEqual(h_status, 200)
@@ -94,11 +112,21 @@ class HTTPIntegrationTests(unittest.TestCase):
     def test_vercel_rewritten_routes(self) -> None:
         idx_status, _, html = _dispatch(_TestHandler, "GET", "/api/index")
         self.assertEqual(idx_status, 200)
-        self.assertIn("Binary Search", html)
+        self.assertIn("Start Your Journey", html)
 
         rw_idx_status, _, rw_html = _dispatch(_TestHandler, "GET", "/api/index?route=/")
         self.assertEqual(rw_idx_status, 200)
-        self.assertIn("Binary Search", rw_html)
+        self.assertIn("Start Your Journey", rw_html)
+
+        rw_study_status, _, rw_study = _dispatch(_TestHandler, "GET", "/api/index?route=/study")
+        self.assertEqual(rw_study_status, 200)
+        self.assertIn("Binary Search Essentials", rw_study)
+
+        rw_practice_status, _, rw_practice = _dispatch(
+            _TestHandler, "GET", "/api/index?route=/practice"
+        )
+        self.assertEqual(rw_practice_status, 200)
+        self.assertIn("Locate the target element", rw_practice)
 
         rw_health_status, _, rw_health = _dispatch(
             _TestHandler, "GET", "/api/index?route=/api/health"

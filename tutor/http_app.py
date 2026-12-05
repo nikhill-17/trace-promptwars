@@ -14,12 +14,18 @@ from tutor.sessions import SessionStore
 
 MAX_REQUEST_BYTES = 32768
 MAX_MESSAGE_CHARS = 8000
-STATIC_HTML_PATH = Path(__file__).resolve().parent.parent / "static" / "index.html"
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+_STATIC_ROUTES: dict[str, tuple[str, str]] = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/study": ("study.html", "text/html; charset=utf-8"),
+    "/practice": ("practice.html", "text/html; charset=utf-8"),
+    "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    "/practice.js": ("practice.js", "application/javascript; charset=utf-8"),
+}
 
 _HTML_CSP = (
     "default-src 'self'; "
-    "script-src 'self' 'unsafe-inline'; "
-    "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data:; "
     "object-src 'none'; "
     "base-uri 'none'; "
@@ -85,13 +91,15 @@ class TutorHTTPHandler(BaseHTTPRequestHandler):
         return parsed.path
 
     def do_GET(self) -> None:
-        """Serve the frontend page and non-sensitive AI health endpoint."""
+        """Serve the multi-page frontend assets and non-sensitive AI health endpoint."""
         path = self._route_path()
         if path == "/api/health":
             self._send_json(200, self.health_checker())
             return
-        if path == "/":
-            self._send_bytes(200, STATIC_HTML_PATH.read_bytes(), "text/html; charset=utf-8")
+        asset = _STATIC_ROUTES.get(path)
+        if asset is not None:
+            filename, content_type = asset
+            self._send_bytes(200, (STATIC_DIR / filename).read_bytes(), content_type)
             return
         self._send_json(404, {"error": "Not found"})
 
