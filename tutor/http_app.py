@@ -1,0 +1,132 @@
+"""Shared HTTP request handler, security headers, and routing for server and serverless."""
+
+from __future__ import annotations
+
+import json
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from tutor.engine import submit_turn
+from tutor.providers import ProviderUnavailable, check_health, evaluate_turn
+from tutor.sessions import SessionStore
+
+MAX_REQUEST_BYTES = 32768
+MAX_MESSAGE_CHARS = 8000
+STATIC_HTML_PATH = Path(__file__).resolve().parent.parent / "static" / "index.html"
+
+_HTML_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "object-src 'none'; "
+    "base-uri 'none'; "
+    "frame-ancestors 'none'"
+)
+
+
+class TutorHTTPHandler(BaseHTTPRequestHandler):
+    """HTTP handler serving the Concept Card UI and JSON tutoring endpoints."""
+
+    store: SessionStore = SessionStore()
+    evaluator = staticmethod(evaluate_turn)
+    health_checker = staticmethod(check_health)
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        """Suppress default stderr request logs to avoid leaking learner inputs."""
+        return
+
+    def _send_bytes(self, status: int, body: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if content_type.startswith("text/html"):
+            self.send_header("Content-Security-Policy", _HTML_CSP)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_json(self, status: int, payload: dict[str, Any]) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self._send_bytes(status, body, "application/json; charset=utf-8")
+
+    def _read_json_body(self) -> dict[str, Any]:
+        raw_length = self.headers.get("Content-Length", "0")
+        try:
+            length = int(raw_length)
+        except ValueError as exc:
+            raise ValueError("Invalid Content-Length header") from exc
+
+        if not 0 < length <= MAX_REQUEST_BYTES:
+            raise ValueError("Invalid request size")
+
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Request body must be valid JSON") from exc
+
+        if not isinstance(data, dict):
+            raise ValueError("Expected a JSON object")
+        return data
+
+    def do_GET(self) -> None:
+        """Serve the frontend page and non-sensitive AI health endpoint."""
+        path = urlparse(self.path).path
+        if path == "/api/health":
+            self._send_json(200, self.health_checker())
+            return
+        if path == "/":
+            self._send_bytes(200, STATIC_HTML_PATH.read_bytes(), "text/html; charset=utf-8")
+            return
+        self._send_json(404, {"error": "Not found"})
+
+    def do_POST(self) -> None:
+        """Handle /api/run and /api/turn mutations with strict input validation."""
+        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            self._send_json(403, {"error": "Cross-site request refused"})
+            return
+
+        path = urlparse(self.path).path
+        try:
+            data = self._read_json_body()
+            if path == "/api/run":
+                _, payload = self.store.create_run()
+                self._send_json(200, payload)
+                return
+
+            if path != "/api/turn":
+                self._send_json(404, {"error": "Not found"})
+                return
+
+            token = data.get("id")
+            message = data.get("message", "")
+            show_solution = data.get("show", False)
+
+            if not isinstance(token, str) or not token:
+                raise ValueError("Run expired. Start a new run.")
+            if (
+                not isinstance(message, str)
+                or len(message) > MAX_MESSAGE_CHARS
+                or type(show_solution) is not bool
+            ):
+                raise ValueError("Invalid learner input")
+
+            payload = self.store.run_turn(
+                token,
+                lambda state: submit_turn(
+                    state,
+                    message,
+                    show_solution=show_solution,
+                    evaluator=self.evaluator,
+                ),
+            )
+            self._send_json(200, payload)
+        except ProviderUnavailable as exc:
+            self._send_json(503, {"error": str(exc)})
+        except (ValueError, KeyError, TypeError) as exc:
+            self._send_json(400, {"error": str(exc)})

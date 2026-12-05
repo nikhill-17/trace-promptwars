@@ -1,0 +1,2 @@
+# Trace uses Python's standard library only (zero external runtime dependencies).
+# Python >= 3.10 recommended.

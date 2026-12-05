@@ -1,0 +1,102 @@
+"""Binary Search Concept Card material and deterministic reference solver."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+PRACTICE_ARRAY: tuple[int, ...] = (3, 8, 12, 17, 23, 31, 38, 42, 56)
+PRACTICE_TARGET: int = 31
+
+CONCEPT_CARD_TEXT: str = (
+    "Binary Search finds a target element in an ascending sorted collection of distinct "
+    "elements using zero-based indexing.\n"
+    "Algorithm:\n"
+    "1. Initialise low = 0 and high = length - 1.\n"
+    "2. Calculate mid = floor((low + high) / 2).\n"
+    "3. Compare array[mid] with target:\n"
+    "   - If array[mid] == target, the element is found at index mid.\n"
+    "   - If array[mid] < target, search the right half by setting low = mid + 1.\n"
+    "   - If array[mid] > target, search the left half by setting high = mid - 1.\n"
+    "4. Repeat while low <= high.\n"
+    "5. If low > high, the target is not present.\n"
+    "Important points: Input must be sorted in ascending order; zero-based indexing; each "
+    "iteration eliminates approximately half the remaining range; time complexity O(log n); "
+    "iterative auxiliary space O(1); all elements are distinct."
+)
+
+
+def get_default_problem() -> dict[str, Any]:
+    """Return a fresh copy of the official Concept Card practice problem."""
+    return {"array": list(PRACTICE_ARRAY), "target": PRACTICE_TARGET}
+
+
+def trace_binary_search(array: Sequence[int], target: int) -> dict[str, Any]:
+    """Compute the exact Binary Search trace for an ascending sorted array."""
+    low = 0
+    high = len(array) - 1
+    steps: list[dict[str, Any]] = []
+    found_index = -1
+
+    while low <= high:
+        mid = (low + high) // 2
+        value = array[mid]
+        step: dict[str, Any] = {
+            "iteration": len(steps) + 1,
+            "low": low,
+            "high": high,
+            "mid": mid,
+            "value": value,
+        }
+        if value == target:
+            step["decision"] = f"Target {target} found at index {mid}"
+            steps.append(step)
+            found_index = mid
+            break
+        if value < target:
+            low = mid + 1
+            step["decision"] = f"{target} is greater than {value}; set low = {low}"
+        else:
+            high = mid - 1
+            step["decision"] = f"{target} is smaller than {value}; set high = {high}"
+        steps.append(step)
+
+    return {
+        "steps": steps,
+        "index": found_index,
+        "inspected": len(steps),
+        "found": found_index != -1,
+    }
+
+
+def format_worked_solution(array: Sequence[int], target: int) -> str:
+    """Format a concise, Concept-Card-aligned worked solution for the problem."""
+    if not array:
+        return (
+            "Worked solution:\n"
+            "Start with low = 0, high = -1. Since low > high immediately, "
+            f"target {target} is not present (0 middle elements inspected)."
+        )
+
+    result = trace_binary_search(array, target)
+    lines = [f"Worked solution (initial bounds: low = 0, high = {len(array) - 1}):"]
+    for step in result["steps"]:
+        lines.append(
+            f"Iteration {step['iteration']}: low = {step['low']}, high = {step['high']} -> "
+            f"mid = floor(({step['low']} + {step['high']}) / 2) = {step['mid']}, "
+            f"array[{step['mid']}] = {step['value']}. {step['decision']}."
+        )
+
+    if result["found"]:
+        lines.append(
+            f"Final result: Target {target} found at index {result['index']} "
+            f"after {result['inspected']} middle element"
+            f"{'s' if result['inspected'] != 1 else ''} inspected."
+        )
+    else:
+        lines.append(
+            f"Final result: low > high, so target {target} is not present "
+            f"({result['inspected']} middle element"
+            f"{'s' if result['inspected'] != 1 else ''} inspected)."
+        )
+    return "\n".join(lines)
