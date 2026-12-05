@@ -79,6 +79,9 @@ class HTTPIntegrationTests(unittest.TestCase):
         self.assertEqual(headers.get("Referrer-Policy"), "no-referrer")
         self.assertIn("Content-Security-Policy", headers)
         self.assertIn("Binary Search", html)
+        self.assertIn("Start Your Journey", html)
+        self.assertIn("Binary Search Essentials", html)
+        self.assertIn("Locate the target element", html)
 
         h_status, _, h_body = _dispatch(_TestHandler, "GET", "/api/health")
         self.assertEqual(h_status, 200)

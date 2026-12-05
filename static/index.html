@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Trace | AI Binary Search Learning Companion</title>
+    <title>Start Your Journey | Trace AI Learning Companion</title>
     <style>
       :root {
         --bg: #f4f7f9;
@@ -65,11 +65,12 @@
       header {
         background: var(--surface);
         border-block-end: 1px solid var(--border);
-        padding: 1rem 5%;
+        padding: 0.9rem 5%;
         display: flex;
         justify-content: space-between;
         align-items: center;
         gap: 1rem;
+        flex-wrap: wrap;
       }
 
       .brand-group {
@@ -80,7 +81,7 @@
       }
 
       .brand {
-        font-size: 1.5rem;
+        font-size: 1.45rem;
         font-weight: 800;
         letter-spacing: -0.04em;
       }
@@ -94,10 +95,56 @@
         color: var(--ink-muted);
       }
 
+      .stepper {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        flex-wrap: wrap;
+      }
+
+      .step-btn {
+        background: transparent;
+        color: var(--ink-muted);
+        border: 1px solid transparent;
+        padding: 0.45rem 0.85rem;
+        border-radius: 999px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        min-block-size: 40px;
+      }
+
+      .step-btn:hover:not(:disabled) {
+        background: var(--surface-muted);
+        color: var(--ink);
+      }
+
+      .step-btn[aria-current="step"] {
+        background: var(--accent-soft);
+        color: #00473d;
+        border-color: #9ed4c6;
+        font-weight: 700;
+      }
+
       main {
-        max-width: 75rem;
+        max-width: 56rem;
         margin: 2rem auto;
-        padding-inline: 1.5rem;
+        padding-inline: 1.25rem;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 1.1rem;
+        padding: 1.75rem;
+      }
+
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
       }
 
       .eyebrow {
@@ -109,58 +156,103 @@
       }
 
       h1 {
-        font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+        font-size: clamp(1.85rem, 3.3vw, 2.45rem);
         letter-spacing: -0.03em;
         line-height: 1.18;
-        margin: 0.5rem 0;
+        margin: 0.4rem 0 0.75rem;
       }
 
       h2 {
-        font-size: 1.3rem;
+        font-size: 1.28rem;
         line-height: 1.3;
-        margin: 0.35rem 0 0.75rem;
+        margin: 0.25rem 0 0.65rem;
       }
 
       h3 {
-        font-size: 1.05rem;
+        font-size: 1.04rem;
         line-height: 1.35;
-        margin: 1rem 0 0.4rem;
+        margin: 1.1rem 0 0.4rem;
       }
 
       p {
-        margin: 0.5rem 0 1rem;
+        margin: 0.45rem 0 0.9rem;
       }
 
       .intro {
         color: var(--ink-muted);
-        max-width: 62ch;
+        max-width: 60ch;
       }
 
-      .layout {
+      .journey-grid {
         display: grid;
-        grid-template-columns: minmax(19rem, 0.95fr) minmax(20rem, 1.25fr);
-        gap: 1.5rem;
-        margin-block-start: 1.5rem;
-        align-items: start;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+        margin: 1.5rem 0;
       }
 
-      .card {
-        background: var(--surface);
+      .journey-step {
+        background: var(--surface-muted);
         border: 1px solid var(--border);
-        border-radius: 1rem;
-        padding: 1.5rem;
+        border-radius: 0.85rem;
+        padding: 1rem;
       }
 
-      .problem {
-        position: sticky;
-        inset-block-start: 1.25rem;
+      .step-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        inline-size: 1.75rem;
+        block-size: 1.75rem;
+        border-radius: 999px;
+        background: var(--dark-pill);
+        color: #ffffff;
+        font-size: 0.85rem;
+        font-weight: 700;
+        margin-block-end: 0.5rem;
+      }
+
+      .study-block {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 0.85rem;
+        padding: 1.15rem 1.25rem;
+        margin-block-start: 1rem;
+      }
+
+      .study-block ol,
+      .study-block ul {
+        margin: 0.5rem 0 0;
+        padding-inline-start: 1.3rem;
+      }
+
+      .study-block li + li {
+        margin-block-start: 0.35rem;
+      }
+
+      .problem-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+
+      .target-chip {
+        background: var(--dark-pill);
+        color: #ffffff;
+        padding: 0.45rem 0.95rem;
+        border-radius: 0.6rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
       }
 
       .array-grid {
         display: grid;
         grid-template-columns: repeat(9, minmax(0, 1fr));
-        gap: 0.35rem;
-        margin: 1.15rem 0;
+        gap: 0.4rem;
+        margin: 1rem 0;
       }
 
       .cell {
@@ -181,29 +273,7 @@
         display: block;
         font-size: 0.75rem;
         color: var(--ink-muted);
-        margin-block-start: 0.25rem;
-      }
-
-      .target-banner {
-        background: var(--dark-pill);
-        color: #ffffff;
-        padding: 0.75rem 1rem;
-        border-radius: 0.6rem;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 1rem;
-      }
-
-      .task-list {
-        margin: 0.75rem 0 0;
-        padding-inline-start: 1.25rem;
-        color: var(--ink-muted);
-        font-size: 0.94rem;
-      }
-
-      .task-list li + li {
-        margin-block-start: 0.25rem;
+        margin-block-start: 0.2rem;
       }
 
       code {
@@ -215,35 +285,35 @@
 
       details {
         border-block-start: 1px solid var(--border);
-        margin-block-start: 1.25rem;
-        padding-block-start: 1rem;
+        margin-block-start: 0.9rem;
+        padding-block-start: 0.75rem;
       }
 
       summary {
         cursor: pointer;
-        font-weight: 700;
+        font-weight: 650;
         min-block-size: 44px;
         display: flex;
         align-items: center;
+        color: var(--ink);
       }
 
-      .concept-body {
-        font-size: 0.92rem;
-        color: var(--ink-muted);
-        margin-block-start: 0.5rem;
-      }
-
-      .concept-body ul,
-      .concept-body ol {
+      .task-list {
+        margin: 0.4rem 0 0;
         padding-inline-start: 1.25rem;
-        margin: 0.4rem 0 0.75rem;
+        color: var(--ink-muted);
+        font-size: 0.94rem;
+      }
+
+      .task-list li + li {
+        margin-block-start: 0.25rem;
       }
 
       .status-bar {
         display: flex;
         gap: 0.5rem;
         flex-wrap: wrap;
-        margin-block-end: 1.25rem;
+        margin-block-end: 1.1rem;
       }
 
       .pill {
@@ -270,7 +340,7 @@
         display: flex;
         flex-direction: column;
         gap: 0.85rem;
-        margin-block-end: 1.25rem;
+        margin-block-end: 1.15rem;
       }
 
       .message {
@@ -302,7 +372,7 @@
         justify-content: space-between;
         align-items: center;
         gap: 0.5rem;
-        margin-block-end: 0.45rem;
+        margin-block-end: 0.4rem;
       }
 
       .role-tag {
@@ -325,7 +395,7 @@
 
       textarea {
         width: 100%;
-        min-block-size: 9rem;
+        min-block-size: 8.5rem;
         border: 1px solid var(--border-strong);
         border-radius: 0.65rem;
         padding: 0.85rem;
@@ -348,7 +418,14 @@
         justify-content: space-between;
         align-items: center;
         gap: 0.75rem;
-        margin-block-start: 0.9rem;
+        margin-block-start: 1rem;
+      }
+
+      .action-cluster {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        align-items: center;
       }
 
       button {
@@ -438,9 +515,9 @@
       }
 
       footer {
-        max-width: 75rem;
+        max-width: 56rem;
         margin: 0 auto 2rem;
-        padding-inline: 1.5rem;
+        padding-inline: 1.25rem;
         color: var(--ink-muted);
         font-size: 0.85rem;
       }
@@ -452,13 +529,13 @@
         }
       }
 
-      @media (max-width: 840px) {
-        .layout {
+      @media (max-width: 720px) {
+        .journey-grid {
           grid-template-columns: 1fr;
         }
 
-        .problem {
-          position: static;
+        .card {
+          padding: 1.25rem;
         }
 
         .tagline {
@@ -481,73 +558,130 @@
         <div class="brand">trace<span> *</span></div>
         <span class="tagline">AI Learning Companion · Teach, Don't Tell</span>
       </div>
-      <button type="button" class="secondary" id="reset">Start New Run</button>
+      <nav aria-label="Learning stages">
+        <ol class="stepper">
+          <li><button type="button" class="step-btn" data-nav="welcome" aria-current="step">1. Start</button></li>
+          <li><button type="button" class="step-btn" data-nav="study">2. Study</button></li>
+          <li><button type="button" class="step-btn" data-nav="practice">3. Practice</button></li>
+        </ol>
+      </nav>
     </header>
 
-    <main id="main-content" tabindex="-1">
-      <div class="eyebrow">Concept Card · Binary Search</div>
-      <h1>Explain the search, step by step.</h1>
-      <p class="intro">
-        Work through the practice problem in up to three turns. You will receive targeted
-        clarification or progressive hints grounded in the Concept Card rather than instant
-        spoilers.
-      </p>
+    <main id="main-content">
+      <!-- Page 1: Start Your Journey -->
+      <section class="card" id="page-welcome" aria-labelledby="welcome-heading">
+        <div class="eyebrow">Level 1 · Welcome</div>
+        <h1 id="welcome-heading" tabindex="-1">Discover Binary Search, don't just read answers.</h1>
+        <p class="intro">
+          Trace guides you through Binary Search using Socratic questions and progressive hints
+          instead of giving away the solution right away.
+        </p>
 
-      <div class="layout">
-        <section class="card problem" aria-labelledby="problem-heading">
-          <div class="eyebrow">Visible Practice Problem</div>
-          <h2 id="problem-heading">Locate the target element</h2>
-          <p>Sorted ascending array (zero-based indices):</p>
-          <div class="array-grid" id="array" role="group" aria-label="Sorted array values and indices"></div>
-          <div class="target-banner">
-            <span>Target element</span>
-            <strong id="target">31</strong>
+        <div class="journey-grid">
+          <div class="journey-step">
+            <div class="step-num">1</div>
+            <h2>Study the Concept Card</h2>
+            <p class="help-text">Review how <code>low</code>, <code>high</code>, and <code>mid</code> narrow a sorted array.</p>
           </div>
+          <div class="journey-step">
+            <div class="step-num">2</div>
+            <h2>Trace the Problem</h2>
+            <p class="help-text">Explain each step in up to 3 turns. Get targeted feedback and up to 2 progressive hints.</p>
+          </div>
+          <div class="journey-step">
+            <div class="step-num">3</div>
+            <h2>Review Understanding</h2>
+            <p class="help-text">Finish with an evidence-based understanding summary and a tailored next step.</p>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" id="start-journey">Start Your Journey →</button>
+          <button type="button" class="secondary" id="skip-to-practice">Go Straight to Question</button>
+        </div>
+      </section>
+
+      <!-- Page 2: Study Concept Card -->
+      <section class="card" id="page-study" hidden aria-labelledby="study-heading">
+        <div class="eyebrow">Level 2 · Study Concept Card</div>
+        <h1 id="study-heading" tabindex="-1">Binary Search Essentials</h1>
+        <p class="intro">
+          <strong>Learning objective:</strong> Explain how Binary Search works on a sorted array,
+          trace changes to its search boundaries, and identify the position of a target element.
+        </p>
+
+        <div class="study-block">
+          <h2>How Binary Search works</h2>
+          <ol>
+            <li>Initialise <code>low = 0</code> (first index) and <code>high = n - 1</code> (last index).</li>
+            <li>Calculate the middle index: <code>mid = floor((low + high) / 2)</code>.</li>
+            <li>
+              Compare <code>array[mid]</code> with <code>target</code>:
+              <ul>
+                <li>If equal, the target has been found at index <code>mid</code>.</li>
+                <li>If <code>array[mid] &lt; target</code>, search the right half by setting <code>low = mid + 1</code>.</li>
+                <li>If <code>array[mid] &gt; target</code>, search the left half by setting <code>high = mid - 1</code>.</li>
+              </ul>
+            </li>
+            <li>Repeat while <code>low &lt;= high</code>.</li>
+            <li>If <code>low &gt; high</code>, the target is not present.</li>
+          </ol>
+        </div>
+
+        <div class="study-block">
+          <h2>Important rules to remember</h2>
+          <ul>
+            <li>The input array must be sorted in ascending order with zero-based indexing.</li>
+            <li>Each iteration eliminates approximately half of the remaining range.</li>
+            <li>Time complexity is <code>O(log n)</code>; iterative auxiliary space is <code>O(1)</code>.</li>
+            <li>All elements on this card are distinct.</li>
+          </ul>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="secondary" id="back-to-welcome">← Back</button>
+          <button type="button" id="go-to-practice">Go to Practice Question →</button>
+        </div>
+      </section>
+
+      <!-- Page 3: Practice Question & AI Tutor -->
+      <section class="stack" id="page-practice" hidden aria-labelledby="practice-heading">
+        <div class="card">
+          <div class="problem-top">
+            <div>
+              <div class="eyebrow">Level 3 · Practice Question</div>
+              <h1 id="practice-heading" tabindex="-1">Locate the target element</h1>
+            </div>
+            <div class="target-chip">
+              <span>Target</span>
+              <strong id="target">31</strong>
+            </div>
+          </div>
+
+          <div class="array-grid" id="array" role="group" aria-label="Sorted array values and indices"></div>
 
           <div class="actions">
-            <button type="button" id="generate">Generate New Array</button>
-            <button type="button" class="secondary" id="default-problem">Use Card Array</button>
+            <div class="action-cluster">
+              <button type="button" class="secondary" id="generate">Generate New Array</button>
+              <button type="button" class="secondary" id="default-problem">Use Card Array</button>
+              <button type="button" class="secondary" id="review-notes">← Review Concept Card</button>
+            </div>
+            <button type="button" class="secondary" id="reset">Start New Run</button>
           </div>
-          <p class="help-text">
-            Generating a new array starts a fresh run with 9 distinct sorted values.
-          </p>
-
-          <h3>Your response should include</h3>
-          <ol class="task-list">
-            <li>The initial values of <code>low</code> and <code>high</code>.</li>
-            <li>The <code>mid</code> index and corresponding array element in every iteration.</li>
-            <li>How <code>low</code> or <code>high</code> changes after each comparison.</li>
-            <li>The final index at which the target is found.</li>
-            <li>The number of middle elements inspected.</li>
-          </ol>
 
           <details>
-            <summary>Concept Card: Binary Search Notes</summary>
-            <div class="concept-body">
-              <p>
-                <strong>Learning objective:</strong> Explain how Binary Search works on a sorted
-                array, trace boundary updates, and identify the target's position.
-              </p>
-              <ol>
-                <li>Initialise <code>low = 0</code> and <code>high = n - 1</code>.</li>
-                <li>Calculate <code>mid = floor((low + high) / 2)</code>.</li>
-                <li>
-                  Compare <code>array[mid]</code> with <code>target</code>: if equal, found; if
-                  smaller, set <code>low = mid + 1</code>; if greater, set <code>high = mid - 1</code>.
-                </li>
-                <li>Repeat while <code>low &lt;= high</code>. If <code>low &gt; high</code>, absent.</li>
-              </ol>
-              <ul>
-                <li>Input must be sorted in ascending order with zero-based indexing.</li>
-                <li>Each iteration eliminates roughly half the range: <code>O(log n)</code> time, <code>O(1)</code> iterative space.</li>
-                <li>All elements on this card are distinct.</li>
-              </ul>
-            </div>
+            <summary>What your trace should include (5 checkpoints)</summary>
+            <ol class="task-list">
+              <li>The initial values of <code>low</code> and <code>high</code>.</li>
+              <li>The <code>mid</code> index and corresponding array element in every iteration.</li>
+              <li>How <code>low</code> or <code>high</code> changes after each comparison.</li>
+              <li>The final index at which the target is found.</li>
+              <li>The number of middle elements inspected.</li>
+            </ol>
           </details>
-        </section>
+        </div>
 
-        <section class="card" aria-labelledby="session-heading">
-          <h2 id="session-heading" class="visually-hidden">Tutoring Session</h2>
+        <div class="card">
           <div class="status-bar" aria-label="Run progress">
             <span class="pill" id="turns">0 / 3 turns</span>
             <span class="pill" id="hints">0 / 2 hints</span>
@@ -585,8 +719,8 @@
           <div class="error-banner" id="error" role="alert"></div>
 
           <section class="summary-card" id="summary" hidden aria-labelledby="summary-heading"></section>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
 
     <footer>
@@ -596,11 +730,43 @@
 
     <script>
       (() => {
+        const PAGES = {
+          welcome: { el: "#page-welcome", heading: "#welcome-heading", title: "Start Your Journey | Trace" },
+          study: { el: "#page-study", heading: "#study-heading", title: "Study Concept Card | Trace" },
+          practice: { el: "#page-practice", heading: "#practice-heading", title: "Practice Question | Trace" },
+        };
+
+        let activePage = "welcome";
         let runId = null;
         let busy = false;
         let ended = false;
 
         const $ = (selector) => document.querySelector(selector);
+
+        function showPage(name, { focusHeading = true, updateHash = true } = {}) {
+          if (!PAGES[name]) name = "welcome";
+          activePage = name;
+
+          Object.entries(PAGES).forEach(([key, cfg]) => {
+            $(cfg.el).hidden = key !== name;
+          });
+
+          document.querySelectorAll(".step-btn").forEach((btn) => {
+            if (btn.dataset.nav === name) {
+              btn.setAttribute("aria-current", "step");
+            } else {
+              btn.removeAttribute("aria-current");
+            }
+          });
+
+          document.title = PAGES[name].title;
+          if (updateHash && window.location.hash !== `#${name}`) {
+            history.replaceState(null, "", `#${name}`);
+          }
+          if (focusHeading) {
+            $(PAGES[name].heading).focus();
+          }
+        }
 
         async function postJson(url, payload) {
           const response = await fetch(url, {
@@ -743,7 +909,7 @@
             runId = state.id;
             renderState(state);
             $("#attempt").value = "";
-            if (focusInput) $("#attempt").focus();
+            if (focusInput && activePage === "practice") $("#attempt").focus();
           } catch (err) {
             $("#error").textContent = err.message;
           } finally {
@@ -794,6 +960,16 @@
           }
         }
 
+        document.querySelectorAll(".step-btn").forEach((btn) => {
+          btn.addEventListener("click", () => showPage(btn.dataset.nav));
+        });
+
+        $("#start-journey").addEventListener("click", () => showPage("study"));
+        $("#skip-to-practice").addEventListener("click", () => showPage("practice"));
+        $("#back-to-welcome").addEventListener("click", () => showPage("welcome"));
+        $("#go-to-practice").addEventListener("click", () => showPage("practice"));
+        $("#review-notes").addEventListener("click", () => showPage("study"));
+
         $("#tutor-form").addEventListener("submit", (event) => {
           event.preventDefault();
           submitTurn(false);
@@ -812,9 +988,16 @@
         $("#generate").addEventListener("click", () => startNewRun(true, "random"));
         $("#default-problem").addEventListener("click", () => startNewRun(true, "default"));
 
+        window.addEventListener("hashchange", () => {
+          const targetPage = window.location.hash.replace("#", "") || "welcome";
+          showPage(targetPage, { focusHeading: true, updateHash: false });
+        });
+
+        const initialPage = window.location.hash.replace("#", "") || "welcome";
+        showPage(initialPage, { focusHeading: false, updateHash: false });
+        startNewRun(false, "default");
         refreshHealth();
         setInterval(refreshHealth, 15000);
-        startNewRun(false, "default");
       })();
     </script>
   </body>
