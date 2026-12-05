@@ -9,7 +9,7 @@
 - **Backend:** Python 3 standard library (`http.server.ThreadingHTTPServer`, `urllib.request`, `hmac`, `json`, `threading`) — zero external runtime dependencies.
 - **Frontend:** Semantic, WCAG-aligned vanilla HTML, CSS, and JavaScript ([static/index.html](static/index.html)).
 - **Generative AI Providers (server-side proxy only):**
-  - **Google Gemini API (free tier)** via `GEMINI_API_KEY` (`gemini-2.5-flash` by default) with structured `responseSchema` JSON output.
+  - **Google Gemini API (free tier)** via `GEMINI_API_KEY` (`gemini-3.5-flash-lite` by default) with structured `responseSchema` JSON output.
   - **Local Ollama** via `OLLAMA_URL` (`qwen2.5:3b` by default) with JSON schema `format`.
 - **Deployment:** Ready for no-cost hosting on **Render** ([render.yaml](render.yaml)) or **Vercel** ([vercel.json](vercel.json), [api/index.py](api/index.py)).
 
@@ -44,7 +44,7 @@ See [.env.example](.env.example):
 | --- | --- | --- |
 | `AI_PROVIDER` | `auto` | `auto` (uses Gemini when `GEMINI_API_KEY` is set, otherwise Ollama), `gemini`, or `ollama` |
 | `GEMINI_API_KEY` | — | Server-side Gemini API key (never sent to browser) |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model ID |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Local Ollama endpoint |
 | `OLLAMA_MODEL` | `qwen2.5:3b` | Ollama model tag |
 | `SESSION_SECRET` | random per process | Set in multi-instance serverless deployments (Vercel) to verify signed run tokens |
@@ -79,6 +79,7 @@ All AI requests execute strictly on the server via [tutor/providers.py](tutor/pr
    Every model call enforces a strict JSON schema:
    - `kind`: `correct | partial | incorrect | clarify | redirect | solution`
    - `misconception`: `none | linear_search_confusion | midpoint_calculation_error | boundary_update_error | incomplete_trace | unsorted_or_indexing_error | other_concept_gap | not_applicable`
+   - `score`: integer `0..10` rating how well the learner's attempt is heading in the right direction (`10` for complete accurate trace, `0` for off-topic/injection)
    - `message`: Socratic response (progressive Hint 1 / Hint 2, neutral clarification, redirect, or concise completion note)
    - `evidence`: Factual summary grounded strictly in learner-written turns (arbitrary percentages stripped)
    - `next_step`: Single actionable recommendation or Concept Card extension

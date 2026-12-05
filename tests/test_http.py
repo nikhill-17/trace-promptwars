@@ -17,6 +17,7 @@ class _TestHandler(TutorHTTPHandler):
         lambda *_args, **_kwargs: {
             "kind": "partial",
             "misconception": "incomplete_trace",
+            "score": 4,
             "message": "Hint 1: Start by calculating mid from low=0 and high=8.",
             "evidence": "Only an initial guess was provided.",
             "next_step": "Compute floor((low + high) / 2).",
@@ -140,6 +141,7 @@ class HTTPIntegrationTests(unittest.TestCase):
         turn_data = json.loads(t_body)
         self.assertEqual(turn_data["turns"], 1)
         self.assertEqual(turn_data["hints"], 1)
+        self.assertEqual(turn_data["messages"][-1]["score"], 4)
 
         # Tampered token rejected.
         tampered_status, _, _ = _dispatch(

@@ -24,6 +24,7 @@ def make_mock_evaluator(*responses: tuple[str, str]):
         return {
             "kind": kind,
             "misconception": "incomplete_trace" if kind in ("partial", "incorrect") else "none",
+            "score": 10 if kind == "correct" else 5,
             "message": message,
             "evidence": f"Evaluated as {kind}.",
             "next_step": "Trace Binary Search on an absent target like 25.",
@@ -47,6 +48,7 @@ class EngineFlowTests(unittest.TestCase):
         self.assertTrue(view["done"])
         self.assertEqual(view["turns"], 1)
         self.assertEqual(view["hints"], 0)
+        self.assertEqual(view["messages"][-1]["score"], 10)
         self.assertEqual(view["summary"]["label"], LABEL_DEMONSTRATED)
 
     def test_incorrect_then_correct_gives_hint_and_developing_label(self) -> None:
@@ -64,6 +66,7 @@ class EngineFlowTests(unittest.TestCase):
         self.assertEqual(v1["turns"], 1)
         self.assertEqual(v1["hints"], 1)
         self.assertEqual(v1["messages"][-1]["hint"], 1)
+        self.assertEqual(v1["messages"][-1]["score"], 5)
 
         v2 = submit_turn(state, "Complete corrected trace...", evaluator=evaluator)
         self.assertTrue(v2["done"])
@@ -124,6 +127,7 @@ class EngineFlowTests(unittest.TestCase):
         v1 = submit_turn(s1, "", show_solution=True)
         self.assertTrue(v1["done"])
         self.assertEqual(v1["turns"], 1)
+        self.assertIsNone(v1["messages"][-1]["score"])
         self.assertEqual(v1["summary"]["label"], LABEL_GETTING_STARTED)
         self.assertIn("Worked solution", v1["messages"][-1]["text"])
 
@@ -149,6 +153,7 @@ class EngineFlowTests(unittest.TestCase):
         self.assertEqual(v1["turns"], 1)
         self.assertEqual(v1["hints"], 0)
         self.assertEqual(v1["messages"][-1]["kind"], "redirect")
+        self.assertEqual(v1["messages"][-1]["score"], 0)
 
         # Empty input and off-topic input consume turns without counting as hints.
         v2 = submit_turn(state, "   ")

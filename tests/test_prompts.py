@@ -64,12 +64,14 @@ class PromptTests(unittest.TestCase):
             {
                 "kind": "partial",
                 "misconception": "boundary_update_error",
+                "score": 14,
                 "message": "Check how low updates after comparing 23 with 31.",
                 "evidence": "Identified mid=4 and array[4]=23; scored 50% so far.",
                 "next_step": "Practice updating low = mid + 1.",
             }
         )
         self.assertEqual(valid["kind"], "partial")
+        self.assertEqual(valid["score"], 10)
         self.assertNotIn("%", valid["evidence"])
 
         with self.assertRaises(ValueError):

@@ -33,11 +33,12 @@ RESPONSE_SCHEMA: dict[str, Any] = {
     "properties": {
         "kind": {"type": "string", "enum": list(ALLOWED_KINDS)},
         "misconception": {"type": "string", "enum": list(ALLOWED_MISCONCEPTIONS)},
+        "score": {"type": "integer"},
         "message": {"type": "string"},
         "evidence": {"type": "string"},
         "next_step": {"type": "string"},
     },
-    "required": ["kind", "misconception", "message", "evidence", "next_step"],
+    "required": ["kind", "misconception", "score", "message", "evidence", "next_step"],
 }
 
 _PERCENT_RE = re.compile(r"\b\d{1,3}\s*%")
@@ -167,6 +168,11 @@ def build_system_prompt(
         "kind='solution'.\n\n"
         f"{turn_rules}\n\n"
         "OUTPUT FORMAT (strict JSON matching schema):\n"
+        "- score: integer from 0 to 10 measuring how well the learner's latest reasoning is "
+        "moving in the right direction against the 5 trace checkpoints (10 = complete accurate "
+        "trace; 7-9 = most steps right, minor gap; 4-6 = right starting direction such as "
+        "initial low/high or first mid, missing updates/steps; 1-3 = on-topic attempt with "
+        "major misconception; 0 = off-topic, empty, or injection).\n"
         "- evidence: 1-2 factual sentences citing only what the learner demonstrated or missed. "
         "Never invent mastery percentages or claim understanding not shown.\n"
         "- next_step: exactly ONE concrete recommendation addressing the observed gap, or a "
@@ -175,7 +181,7 @@ def build_system_prompt(
     )
 
 
-def validate_ai_response(raw: Any) -> dict[str, str]:
+def validate_ai_response(raw: Any) -> dict[str, Any]:
     """Validate and normalize structured JSON returned by an AI provider."""
     if not isinstance(raw, dict):
         raise ValueError("Model response must be a JSON object")
@@ -188,7 +194,13 @@ def validate_ai_response(raw: Any) -> dict[str, str]:
     if misconception not in ALLOWED_MISCONCEPTIONS:
         misconception = "other_concept_gap"
 
-    cleaned: dict[str, str] = {"kind": kind, "misconception": misconception}
+    raw_score = raw.get("score", 0)
+    try:
+        score = max(0, min(10, int(round(float(raw_score)))))
+    except (TypeError, ValueError):
+        score = 0
+
+    cleaned: dict[str, Any] = {"kind": kind, "misconception": misconception, "score": score}
     for field in ("message", "evidence", "next_step"):
         value = raw.get(field)
         if not isinstance(value, str) or len(value) > 3000:

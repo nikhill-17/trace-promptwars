@@ -36,6 +36,13 @@ from tutor.prompts import (
 )
 
 
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+_GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+)
+
+
 class ProviderUnavailable(Exception):
     """Raised when no configured generative AI provider can complete the request."""
 
@@ -62,10 +69,13 @@ class ProviderConfig:
             timeout = float(os.getenv("AI_TIMEOUT_SECONDS", "30"))
         except ValueError:
             timeout = 30.0
+        raw_gemini_model = os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip()
+        if not raw_gemini_model or raw_gemini_model == "gemini-2.5-flash":
+            raw_gemini_model = DEFAULT_GEMINI_MODEL
         return cls(
             provider=provider,
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-            gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+            gemini_model=raw_gemini_model,
             ollama_url=os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/"),
             ollama_model=os.getenv("OLLAMA_MODEL", "qwen2.5:3b").strip(),
             timeout_seconds=max(5.0, min(timeout, 120.0)),
@@ -131,17 +141,13 @@ def _call_gemini(
     system_prompt: str,
     history: list[dict[str, str]],
     config: ProviderConfig,
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """Invoke Google Gemini generateContent API with structured JSON schema output."""
     if not config.gemini_api_key:
         raise ProviderUnavailable(
             "GEMINI_API_KEY is not configured on the server. Your draft and turn were preserved."
         )
 
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{config.gemini_model}:generateContent"
-    )
     contents = [
         {
             "role": "model" if entry["role"] == "assistant" else "user",
@@ -154,17 +160,39 @@ def _call_gemini(
         "contents": contents,
         "generationConfig": {
             "temperature": 0,
-            "maxOutputTokens": 700,
+            "maxOutputTokens": 2048,
             "responseMimeType": "application/json",
             "responseSchema": RESPONSE_SCHEMA,
         },
     }
-    raw_response = _post_json(
-        url,
-        payload,
-        headers={"x-goog-api-key": config.gemini_api_key},
-        timeout=config.timeout_seconds,
-    )
+
+    candidates = [config.gemini_model] + [
+        m for m in _GEMINI_FALLBACK_MODELS if m != config.gemini_model
+    ]
+    raw_response: dict[str, Any] | None = None
+    last_exc: Exception | None = None
+    for model_name in candidates:
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model_name}:generateContent"
+        )
+        try:
+            raw_response = _post_json(
+                url,
+                payload,
+                headers={"x-goog-api-key": config.gemini_api_key},
+                timeout=config.timeout_seconds,
+            )
+            break
+        except ProviderUnavailable as exc:
+            last_exc = exc
+            continue
+
+    if raw_response is None:
+        raise last_exc or ProviderUnavailable(
+            "AI provider is temporarily unavailable. Your draft and turn were preserved."
+        )
+
     try:
         text = raw_response["candidates"][0]["content"]["parts"][0]["text"]
         parsed = json.loads(_strip_json_fences(text))
@@ -179,7 +207,7 @@ def _call_ollama(
     system_prompt: str,
     history: list[dict[str, str]],
     config: ProviderConfig,
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """Invoke local Ollama /api/chat with strict JSON schema formatting."""
     url = f"{config.ollama_url}/api/chat"
     messages = [{"role": "system", "content": system_prompt}] + format_history_for_model(history)
@@ -216,7 +244,7 @@ def evaluate_turn(
     hints_used: int,
     clarified: bool,
     config: ProviderConfig | None = None,
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """Evaluate the learner's turn using the configured generative AI provider."""
     cfg = config or ProviderConfig.from_env()
     system_prompt = build_system_prompt(

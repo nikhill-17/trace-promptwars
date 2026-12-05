@@ -383,6 +383,34 @@
         color: var(--ink-muted);
       }
 
+      .score-badge {
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 0.18rem 0.65rem;
+        border-radius: 999px;
+        background: var(--surface-muted);
+        color: var(--ink);
+        border: 1px solid var(--border);
+      }
+
+      .score-badge.high {
+        background: var(--accent-soft);
+        color: #00473d;
+        border-color: #9ed4c6;
+      }
+
+      .score-badge.mid {
+        background: #e9f2fc;
+        color: #0d4377;
+        border-color: #b7d2f0;
+      }
+
+      .score-badge.low {
+        background: var(--warn-bg);
+        color: #694400;
+        border-color: #e3c178;
+      }
+
       .field-group {
         display: flex;
         flex-direction: column;
@@ -858,6 +886,14 @@
             roleTag.className = "role-tag";
             roleTag.textContent = formatRoleLabel(msg);
             header.append(roleTag);
+
+            if (msg.role === "assistant" && typeof msg.score === "number") {
+              const scoreBadge = document.createElement("span");
+              const tier = msg.score >= 8 ? "high" : msg.score >= 4 ? "mid" : "low";
+              scoreBadge.className = `score-badge ${tier}`;
+              scoreBadge.textContent = `Direction: ${msg.score} / 10`;
+              header.append(scoreBadge);
+            }
 
             const body = document.createElement("div");
             body.textContent = msg.text;

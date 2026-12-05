@@ -2,12 +2,19 @@
 
 import io
 import json
+import os
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
 from tutor.concept import get_default_problem, trace_binary_search
-from tutor.providers import ProviderConfig, ProviderUnavailable, check_health, evaluate_turn
+from tutor.providers import (
+    DEFAULT_GEMINI_MODEL,
+    ProviderConfig,
+    ProviderUnavailable,
+    check_health,
+    evaluate_turn,
+)
 
 
 class _FakeResponse:
@@ -29,7 +36,7 @@ class ProviderTests(unittest.TestCase):
         cfg = ProviderConfig(
             provider="auto",
             gemini_api_key="test-secret-key",
-            gemini_model="gemini-2.5-flash",
+            gemini_model=DEFAULT_GEMINI_MODEL,
             ollama_url="http://127.0.0.1:11434",
             ollama_model="qwen2.5:3b",
             timeout_seconds=20.0,
@@ -40,11 +47,16 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(health["provider"], "gemini")
         self.assertNotIn("test-secret-key", json.dumps(health))
 
+    def test_deprecated_gemini_model_env_migrates_to_default(self) -> None:
+        with patch.dict(os.environ, {"GEMINI_MODEL": "gemini-2.5-flash", "GEMINI_API_KEY": "k"}):
+            cfg = ProviderConfig.from_env()
+        self.assertEqual(cfg.gemini_model, DEFAULT_GEMINI_MODEL)
+
     def test_gemini_call_uses_header_key_and_parses_structured_json(self) -> None:
         cfg = ProviderConfig(
             provider="gemini",
             gemini_api_key="secret-gemini-key",
-            gemini_model="gemini-2.5-flash",
+            gemini_model=DEFAULT_GEMINI_MODEL,
             ollama_url="http://127.0.0.1:11434",
             ollama_model="qwen2.5:3b",
             timeout_seconds=15.0,
@@ -66,6 +78,7 @@ class ProviderTests(unittest.TestCase):
                                             {
                                                 "kind": "partial",
                                                 "misconception": "boundary_update_error",
+                                                "score": 6,
                                                 "message": "Good first mid! How does low update next?",
                                                 "evidence": "Identified mid=4 and array[4]=23.",
                                                 "next_step": "Practice updating low = mid + 1.",
@@ -91,6 +104,7 @@ class ProviderTests(unittest.TestCase):
             )
 
         self.assertEqual(result["kind"], "partial")
+        self.assertEqual(result["score"], 6)
         self.assertEqual(len(captured_requests), 1)
         req = captured_requests[0]
         self.assertNotIn("secret-gemini-key", req.full_url)
@@ -100,7 +114,7 @@ class ProviderTests(unittest.TestCase):
         cfg = ProviderConfig(
             provider="gemini",
             gemini_api_key="secret-gemini-key",
-            gemini_model="gemini-2.5-flash",
+            gemini_model=DEFAULT_GEMINI_MODEL,
             ollama_url="http://127.0.0.1:11434",
             ollama_model="qwen2.5:3b",
             timeout_seconds=15.0,

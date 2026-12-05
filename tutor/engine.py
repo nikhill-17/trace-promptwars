@@ -35,7 +35,7 @@ _PLAIN_SOLUTION_RE = re.compile(
     re.I,
 )
 
-Evaluator = Callable[..., dict[str, str]]
+Evaluator = Callable[..., dict[str, Any]]
 
 
 def is_prompt_injection(message: str) -> bool:
@@ -91,12 +91,13 @@ def _evaluate_or_precheck(
     show_solution: bool,
     evaluator: Evaluator,
     history_with_user: list[dict[str, str]],
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """Apply deterministic pre-checks before calling the generative AI evaluator."""
     if show_solution or is_plain_solution_request(message):
         return {
             "kind": "solution",
             "misconception": "not_applicable",
+            "score": None,
             "message": "",
             "evidence": "You requested the worked solution before completing the trace.",
             "next_step": (
@@ -110,6 +111,7 @@ def _evaluate_or_precheck(
         return {
             "kind": "redirect",
             "misconception": "not_applicable",
+            "score": 0,
             "message": (
                 f"Your message was empty, so this counted as a turn. Share your Binary Search "
                 f"steps for the array {problem['array']} and target {problem['target']}."
@@ -122,6 +124,7 @@ def _evaluate_or_precheck(
         return {
             "kind": "redirect",
             "misconception": "not_applicable",
+            "score": 0,
             "message": (
                 "I can only help you work through this Binary Search problem using the Concept Card. "
                 f"Share your trace for target {problem['target']} in {problem['array']} to continue."
@@ -141,6 +144,21 @@ def _evaluate_or_precheck(
         hints_used=state["hints"],
         clarified=state["clarified"],
     )
+
+
+def _normalize_turn_score(kind: str, raw_score: Any) -> int | None:
+    """Enforce consistent 0-10 direction scoring aligned with assessment kind."""
+    if kind == "solution":
+        return None
+    if kind == "correct":
+        return 10
+    if kind == "redirect":
+        return 0
+    try:
+        numeric = int(round(float(raw_score)))
+    except (TypeError, ValueError):
+        numeric = 0
+    return max(0, min(9, numeric))
 
 
 def submit_turn(
@@ -219,6 +237,7 @@ def submit_turn(
             hint_number = state["hints"]
         assistant_text = result["message"]
 
+    score = _normalize_turn_score(kind, result.get("score"))
     state["messages"].append(
         {
             "role": "assistant",
@@ -227,6 +246,7 @@ def submit_turn(
             "hint": hint_number,
             "clarification": clarification_turn,
             "misconception": result.get("misconception", "not_applicable"),
+            "score": score,
         }
     )
     state["history"].append({"role": "assistant", "content": assistant_text})
