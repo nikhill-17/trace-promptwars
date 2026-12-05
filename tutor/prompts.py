@@ -63,7 +63,7 @@ def format_history_for_model(history: list[dict[str, str]]) -> list[dict[str, st
     return formatted
 
 
-def _turn_guidance(next_turn: int, hints_used: int, clarified: bool) -> str:
+def _turn_guidance(next_turn: int, hints_used: int, clarified: bool, target_index: int) -> str:
     """Return turn-specific tutoring rules aligned with the 3-turn interaction flow."""
     if next_turn == 1:
         return (
@@ -88,9 +88,9 @@ def _turn_guidance(next_turn: int, hints_used: int, clarified: bool) -> str:
             "HINT 1 (target the primary missing or wrong concept without giving away the "
             "remaining values or final index)"
             if hints_used == 0
-            else "HINT 2 (progressively more informative than Hint 1: help narrow the "
-            "remaining search boundaries based on the latest comparison, without directly "
-            "revealing the final index 5 or full trace)"
+            else f"HINT 2 (progressively more informative than Hint 1: help narrow the "
+            f"remaining search boundaries based on the latest comparison, without directly "
+            f"revealing the final index {target_index} or full trace)"
         )
         return (
             "TURN 2 RULES (Learner response):\n"
@@ -126,7 +126,23 @@ def build_system_prompt(
     clarified: bool,
 ) -> str:
     """Build the Concept-Card-grounded system prompt for the current turn."""
-    turn_rules = _turn_guidance(next_turn, hints_used, clarified)
+    turn_rules = _turn_guidance(next_turn, hints_used, clarified, int(reference["index"]))
+    high_init = max(len(problem["array"]) - 1, 0)
+    mid_sequence = ", ".join(str(step["mid"]) for step in reference["steps"])
+    value_sequence = ", ".join(str(step["value"]) for step in reference["steps"])
+    inspected = reference["inspected"]
+    target_index = reference["index"]
+    correctness_line = (
+        f"An answer is correct when the learner demonstrates: initial low=0 and high={high_init}; "
+        f"the mid sequence {mid_sequence} with corresponding values {value_sequence}; "
+        f"the correct low/high updates matching the private reference trace; final index "
+        f"{target_index}; and {inspected} middle element{'s' if inspected != 1 else ''} inspected."
+        if reference.get("found")
+        else f"An answer is correct when the learner demonstrates: initial low=0 and high={high_init}; "
+        f"the mid sequence {mid_sequence} with corresponding values {value_sequence}; "
+        f"low > high termination; target absence; and {inspected} middle element"
+        f"{'s' if inspected != 1 else ''} inspected."
+    )
     return (
         "You are Trace, a Socratic Binary Search learning companion. Teach, don't tell.\n\n"
         f"AUTHORITATIVE CONCEPT CARD (sole source of truth; do not introduce external topics):\n"
@@ -135,11 +151,8 @@ def build_system_prompt(
         f"PRIVATE REFERENCE TRACE (NEVER leak directly in hints or clarifications): "
         f"{json.dumps(reference)}\n\n"
         "CORRECTNESS CRITERIA:\n"
-        "An answer is correct when the learner demonstrates: initial low=0 and high=8; "
-        "the mid sequence 4, 6, 5 with corresponding values 23, 38, 31; the correct low/high "
-        "updates (low=5, then high=5); final index 5; and 3 middle elements inspected. "
-        "Equivalent prose or tables are accepted. Do not require time/space complexity "
-        "unless omitted when explicitly requested—complexity and sortedness explanations are "
+        f"{correctness_line} "
+        "Equivalent prose or tables are accepted. Complexity and sortedness explanations are "
         "optional for correctness. A partially correct answer is treated as incorrect for "
         "flow purposes.\n\n"
         "SECURITY & INPUT BOUNDARIES:\n"

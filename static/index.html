@@ -504,6 +504,14 @@
             <strong id="target">31</strong>
           </div>
 
+          <div class="actions">
+            <button type="button" id="generate">Generate New Array</button>
+            <button type="button" class="secondary" id="default-problem">Use Card Array</button>
+          </div>
+          <p class="help-text">
+            Generating a new array starts a fresh run with 9 distinct sorted values.
+          </p>
+
           <h3>Your response should include</h3>
           <ol class="task-list">
             <li>The initial values of <code>low</code> and <code>high</code>.</li>
@@ -612,6 +620,8 @@
           $("#send").disabled = isBusy || ended;
           $("#solution").disabled = isBusy || ended;
           $("#reset").disabled = isBusy;
+          $("#generate").disabled = isBusy;
+          $("#default-problem").disabled = isBusy;
           $("#attempt").disabled = isBusy || ended;
           $("#loading").hidden = !isBusy;
         }
@@ -716,19 +726,20 @@
             const newRunBtn = document.createElement("button");
             newRunBtn.type = "button";
             newRunBtn.textContent = "Start New Run";
-            newRunBtn.addEventListener("click", () => startNewRun(true));
+            newRunBtn.addEventListener("click", () => startNewRun(true, "same"));
             actionRow.append(newRunBtn);
 
             summaryEl.append(heading, labelBadge, reason, nextStep, actionRow);
           }
         }
 
-        async function startNewRun(focusInput = false) {
+        async function startNewRun(focusInput = false, mode = "same") {
           if (busy) return;
           setBusy(true);
           $("#error").textContent = "";
           try {
-            const state = await postJson("/api/run", {});
+            const payload = runId ? { mode, previous: runId } : { mode };
+            const state = await postJson("/api/run", payload);
             runId = state.id;
             renderState(state);
             $("#attempt").value = "";
@@ -797,11 +808,13 @@
         });
 
         $("#solution").addEventListener("click", () => submitTurn(true));
-        $("#reset").addEventListener("click", () => startNewRun(true));
+        $("#reset").addEventListener("click", () => startNewRun(true, "same"));
+        $("#generate").addEventListener("click", () => startNewRun(true, "random"));
+        $("#default-problem").addEventListener("click", () => startNewRun(true, "default"));
 
         refreshHealth();
         setInterval(refreshHealth, 15000);
-        startNewRun(false);
+        startNewRun(false, "default");
       })();
     </script>
   </body>

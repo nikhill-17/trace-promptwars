@@ -144,6 +144,26 @@ class HTTPIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(tampered_status, 400)
 
+        # Random mode generates a new array; same mode keeps it; default restores card array.
+        rand_status, _, rand_body = _dispatch(
+            _TestHandler, "POST", "/api/run", {"mode": "random", "previous": run_id}
+        )
+        self.assertEqual(rand_status, 200)
+        rand_run = json.loads(rand_body)
+        self.assertNotEqual(rand_run["problem"]["array"], run["problem"]["array"])
+
+        same_status, _, same_body = _dispatch(
+            _TestHandler, "POST", "/api/run", {"mode": "same", "previous": rand_run["id"]}
+        )
+        self.assertEqual(same_status, 200)
+        self.assertEqual(json.loads(same_body)["problem"], rand_run["problem"])
+
+        def_status, _, def_body = _dispatch(
+            _TestHandler, "POST", "/api/run", {"mode": "default", "previous": rand_run["id"]}
+        )
+        self.assertEqual(def_status, 200)
+        self.assertEqual(json.loads(def_body)["problem"]["target"], 31)
+
     def test_provider_failure_returns_503_and_preserves_session(self) -> None:
         status, _, run_body = _dispatch(_TestHandler, "POST", "/api/run", {})
         self.assertEqual(status, 200)

@@ -105,13 +105,14 @@ def _evaluate_or_precheck(
             ),
         }
 
+    problem = state["problem"]
     if not message.strip():
         return {
             "kind": "redirect",
             "misconception": "not_applicable",
             "message": (
-                "Your message was empty, so this counted as a turn. Share your Binary Search "
-                "steps for the array [3, 8, 12, 17, 23, 31, 38, 42, 56] and target 31."
+                f"Your message was empty, so this counted as a turn. Share your Binary Search "
+                f"steps for the array {problem['array']} and target {problem['target']}."
             ),
             "evidence": "No Binary Search reasoning was submitted.",
             "next_step": "Start by identifying initial low and high and calculating the first mid index.",
@@ -123,13 +124,14 @@ def _evaluate_or_precheck(
             "misconception": "not_applicable",
             "message": (
                 "I can only help you work through this Binary Search problem using the Concept Card. "
-                "Share your trace for target 31 in the sorted array to continue."
+                f"Share your trace for target {problem['target']} in {problem['array']} to continue."
             ),
             "evidence": "Input attempted to override tutor rules instead of solving the problem.",
-            "next_step": "Describe how Binary Search starts with low = 0 and high = 8.",
+            "next_step": (
+                f"Describe how Binary Search starts with low = 0 and high = {len(problem['array']) - 1}."
+            ),
         }
 
-    problem = state["problem"]
     reference = trace_binary_search(problem["array"], problem["target"])
     return evaluator(
         history_with_user,

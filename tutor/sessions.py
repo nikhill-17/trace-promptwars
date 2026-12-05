@@ -12,6 +12,7 @@ import threading
 import time
 from typing import Any
 
+from tutor.concept import generate_random_problem, get_default_problem
 from tutor.engine import create_run_state, public_run_view
 
 SESSION_TTL_SECONDS = 3600
@@ -98,9 +99,34 @@ class SessionStore:
         )
         return state
 
-    def create_run(self) -> tuple[str, dict[str, Any]]:
+    def _resolve_problem(self, mode: str, previous_token: str | None) -> dict[str, Any]:
+        """Resolve problem for a new run from mode ('default' | 'same' | 'random')."""
+        prev_problem: dict[str, Any] | None = None
+        if previous_token:
+            with self._lock:
+                prev_state = self._sessions.get(previous_token)
+            if prev_state is None:
+                prev_state = self._decode_state(previous_token)
+            if prev_state is not None:
+                prev_problem = prev_state["problem"]
+
+        if mode == "random":
+            return generate_random_problem(prev_problem["array"] if prev_problem else None)
+        if mode == "same" and prev_problem is not None:
+            return {"array": list(prev_problem["array"]), "target": prev_problem["target"]}
+        return get_default_problem()
+
+    def create_run(
+        self,
+        *,
+        mode: str = "default",
+        previous: str | None = None,
+    ) -> tuple[str, dict[str, Any]]:
         """Create and store a new tutoring run, returning (token, public_payload)."""
-        state = create_run_state()
+        if mode not in ("default", "same", "random"):
+            raise ValueError("Invalid practice mode")
+        problem = self._resolve_problem(mode, previous)
+        state = create_run_state(problem)
         now = time.time()
         token = self._encode_state(state)
         with self._lock:

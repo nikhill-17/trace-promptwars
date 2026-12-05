@@ -105,7 +105,13 @@ class TutorHTTPHandler(BaseHTTPRequestHandler):
         try:
             data = self._read_json_body()
             if path == "/api/run":
-                _, payload = self.store.create_run()
+                mode = data.get("mode", "same")
+                previous = data.get("previous")
+                if not isinstance(mode, str) or mode not in ("default", "same", "random"):
+                    raise ValueError("Invalid practice mode")
+                if previous is not None and not isinstance(previous, str):
+                    raise ValueError("Invalid run ID")
+                _, payload = self.store.create_run(mode=mode, previous=previous)
                 self._send_json(200, payload)
                 return
 

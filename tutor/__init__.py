@@ -5,6 +5,7 @@ from tutor.concept import (
     PRACTICE_ARRAY,
     PRACTICE_TARGET,
     format_worked_solution,
+    generate_random_problem,
     get_default_problem,
     trace_binary_search,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "create_run_state",
     "evaluate_turn",
     "format_worked_solution",
+    "generate_random_problem",
     "get_default_problem",
     "is_plain_solution_request",
     "is_prompt_injection",

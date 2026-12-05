@@ -6,6 +6,7 @@ from tutor.concept import (
     PRACTICE_ARRAY,
     PRACTICE_TARGET,
     format_worked_solution,
+    generate_random_problem,
     get_default_problem,
     trace_binary_search,
 )
@@ -49,6 +50,18 @@ class ConceptTests(unittest.TestCase):
 
         empty_text = format_worked_solution([], 9)
         self.assertIn("not present", empty_text)
+
+    def test_generate_random_problem_produces_valid_distinct_sorted_arrays(self) -> None:
+        prev = list(PRACTICE_ARRAY)
+        for _ in range(25):
+            problem = generate_random_problem(prev)
+            arr = problem["array"]
+            self.assertEqual(len(arr), 9)
+            self.assertEqual(arr, sorted(set(arr)))
+            self.assertNotEqual(arr, prev)
+            self.assertIn(problem["target"], arr)
+            self.assertEqual(trace_binary_search(arr, problem["target"])["index"], arr.index(problem["target"]))
+            prev = arr
 
 
 if __name__ == "__main__":

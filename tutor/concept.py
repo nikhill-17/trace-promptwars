@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import random
+import secrets
 from collections.abc import Sequence
 from typing import Any
 
@@ -29,6 +31,16 @@ CONCEPT_CARD_TEXT: str = (
 def get_default_problem() -> dict[str, Any]:
     """Return a fresh copy of the official Concept Card practice problem."""
     return {"array": list(PRACTICE_ARRAY), "target": PRACTICE_TARGET}
+
+
+def generate_random_problem(previous_array: Sequence[int] | None = None) -> dict[str, Any]:
+    """Generate a sorted ascending 9-element distinct array and an in-array target."""
+    rng = random.SystemRandom()
+    prev = list(previous_array) if previous_array is not None else None
+    arr = sorted(rng.sample(range(1, 100), len(PRACTICE_ARRAY)))
+    while prev is not None and arr == prev:
+        arr = sorted(rng.sample(range(1, 100), len(PRACTICE_ARRAY)))
+    return {"array": arr, "target": secrets.choice(arr)}
 
 
 def trace_binary_search(array: Sequence[int], target: int) -> dict[str, Any]:
