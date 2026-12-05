@@ -87,6 +87,25 @@ class HTTPIntegrationTests(unittest.TestCase):
         missing_status, _, _ = _dispatch(_TestHandler, "GET", "/unknown")
         self.assertEqual(missing_status, 404)
 
+    def test_vercel_rewritten_routes(self) -> None:
+        idx_status, _, html = _dispatch(_TestHandler, "GET", "/api/index")
+        self.assertEqual(idx_status, 200)
+        self.assertIn("Binary Search", html)
+
+        rw_idx_status, _, rw_html = _dispatch(_TestHandler, "GET", "/api/index?route=/")
+        self.assertEqual(rw_idx_status, 200)
+        self.assertIn("Binary Search", rw_html)
+
+        rw_health_status, _, rw_health = _dispatch(
+            _TestHandler, "GET", "/api/index?route=/api/health"
+        )
+        self.assertEqual(rw_health_status, 200)
+        self.assertTrue(json.loads(rw_health)["ready"])
+
+        rw_run_status, _, rw_run = _dispatch(_TestHandler, "POST", "/api/index?route=/api/run", {})
+        self.assertEqual(rw_run_status, 200)
+        self.assertEqual(json.loads(rw_run)["problem"]["target"], 31)
+
     def test_run_turn_reset_and_security_validation(self) -> None:
         status, _, run_body = _dispatch(_TestHandler, "POST", "/api/run", {})
         self.assertEqual(status, 200)

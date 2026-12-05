@@ -7,8 +7,12 @@
   },
   "rewrites": [
     {
-      "source": "/(.*)",
-      "destination": "/api/index"
+      "source": "/",
+      "destination": "/api/index?route=/"
+    },
+    {
+      "source": "/api/(health|run|turn)",
+      "destination": "/api/index?route=/api/$1"
     }
   ]
 }

@@ -6,7 +6,7 @@ import json
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from tutor.engine import submit_turn
 from tutor.providers import ProviderUnavailable, check_health, evaluate_turn
@@ -74,9 +74,19 @@ class TutorHTTPHandler(BaseHTTPRequestHandler):
             raise ValueError("Expected a JSON object")
         return data
 
+    def _route_path(self) -> str:
+        """Resolve logical route path for both direct HTTP and Vercel rewrites."""
+        parsed = urlparse(self.path)
+        route_values = parse_qs(parsed.query).get("route")
+        if route_values:
+            return route_values[0]
+        if parsed.path == "/api/index":
+            return "/"
+        return parsed.path
+
     def do_GET(self) -> None:
         """Serve the frontend page and non-sensitive AI health endpoint."""
-        path = urlparse(self.path).path
+        path = self._route_path()
         if path == "/api/health":
             self._send_json(200, self.health_checker())
             return
@@ -91,7 +101,7 @@ class TutorHTTPHandler(BaseHTTPRequestHandler):
             self._send_json(403, {"error": "Cross-site request refused"})
             return
 
-        path = urlparse(self.path).path
+        path = self._route_path()
         try:
             data = self._read_json_body()
             if path == "/api/run":
