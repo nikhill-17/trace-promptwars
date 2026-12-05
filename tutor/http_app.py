@@ -1,8 +1,9 @@
-"""Shared HTTP request handler, security headers, and routing for server and serverless."""
+"""Shared HTTP request handler, cached static assets, and security headers."""
 
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
@@ -16,12 +17,12 @@ MAX_REQUEST_BYTES = 32768
 MAX_MESSAGE_CHARS = 8000
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
-_STATIC_ROUTES: dict[str, tuple[str, str]] = {
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/study": ("study.html", "text/html; charset=utf-8"),
-    "/practice": ("practice.html", "text/html; charset=utf-8"),
-    "/styles.css": ("styles.css", "text/css; charset=utf-8"),
-    "/practice.js": ("practice.js", "application/javascript; charset=utf-8"),
+_STATIC_ROUTES: dict[str, tuple[str, str, str]] = {
+    "/": ("index.html", "text/html; charset=utf-8", "no-store"),
+    "/study": ("study.html", "text/html; charset=utf-8", "no-store"),
+    "/practice": ("practice.html", "text/html; charset=utf-8", "no-store"),
+    "/styles.css": ("styles.css", "text/css; charset=utf-8", "public, max-age=300"),
+    "/practice.js": ("practice.js", "application/javascript; charset=utf-8", "public, max-age=300"),
 }
 
 _HTML_CSP = (
@@ -31,6 +32,12 @@ _HTML_CSP = (
     "base-uri 'none'; "
     "frame-ancestors 'none'"
 )
+
+
+@lru_cache(maxsize=8)
+def _load_static_asset(filename: str) -> bytes:
+    """Read and cache immutable static assets in memory to eliminate repeat disk I/O."""
+    return (STATIC_DIR / filename).read_bytes()
 
 
 class TutorHTTPHandler(BaseHTTPRequestHandler):
@@ -44,11 +51,17 @@ class TutorHTTPHandler(BaseHTTPRequestHandler):
         """Suppress default stderr request logs to avoid leaking learner inputs."""
         return
 
-    def _send_bytes(self, status: int, body: bytes, content_type: str) -> None:
+    def _send_bytes(
+        self,
+        status: int,
+        body: bytes,
+        content_type: str,
+        cache_control: str = "no-store",
+    ) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache_control)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -58,7 +71,7 @@ class TutorHTTPHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _send_json(self, status: int, payload: dict[str, Any]) -> None:
-        body = json.dumps(payload).encode("utf-8")
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         self._send_bytes(status, body, "application/json; charset=utf-8")
 
     def _read_json_body(self) -> dict[str, Any]:
@@ -98,8 +111,8 @@ class TutorHTTPHandler(BaseHTTPRequestHandler):
             return
         asset = _STATIC_ROUTES.get(path)
         if asset is not None:
-            filename, content_type = asset
-            self._send_bytes(200, (STATIC_DIR / filename).read_bytes(), content_type)
+            filename, content_type, cache_control = asset
+            self._send_bytes(200, _load_static_asset(filename), content_type, cache_control)
             return
         self._send_json(404, {"error": "Not found"})
 

@@ -237,6 +237,16 @@ class HTTPIntegrationTests(unittest.TestCase):
         self.assertTrue(updated["done"])
         self.assertEqual(updated["turns"], 1)
 
+    def test_session_store_evicts_expired_runs_in_order(self) -> None:
+        store = SessionStore(secret=b"ttl-test-secret", ttl_seconds=10)
+        t1, _ = store.create_run()
+        t2, _ = store.create_run()
+        store._sessions[t1]["updated"] -= 20  # Mark first session expired
+        t3, _ = store.create_run()
+        self.assertNotIn(t1, store._sessions)
+        self.assertIn(t2, store._sessions)
+        self.assertIn(t3, store._sessions)
+
 
 if __name__ == "__main__":
     unittest.main()

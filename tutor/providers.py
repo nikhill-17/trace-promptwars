@@ -6,16 +6,32 @@ import json
 import os
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from tutor.prompts import (
+    RESPONSE_SCHEMA,
+    build_system_prompt,
+    format_history_for_model,
+    validate_ai_response,
+)
+
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+_GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+)
 _DOTENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+_TRANSIENT_HTTP_CODES = frozenset({429, 500, 502, 503, 504})
+_MODEL_FALLBACK_CODES = frozenset({404, 503})
 
 
-def _load_dotenv_if_present() -> None:
-    """Populate unset environment variables from a local .env file if present."""
+@lru_cache(maxsize=1)
+def _load_dotenv_once() -> None:
+    """Populate unset environment variables from a local .env file once per process."""
     if not _DOTENV_PATH.is_file():
         return
     for raw_line in _DOTENV_PATH.read_text(encoding="utf-8").splitlines():
@@ -28,23 +44,13 @@ def _load_dotenv_if_present() -> None:
         if key and key not in os.environ:
             os.environ[key] = value
 
-from tutor.prompts import (
-    RESPONSE_SCHEMA,
-    build_system_prompt,
-    format_history_for_model,
-    validate_ai_response,
-)
-
-
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
-_GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite-preview",
-)
-
 
 class ProviderUnavailable(Exception):
     """Raised when no configured generative AI provider can complete the request."""
+
+    def __init__(self, message: str, *, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 @dataclass(frozen=True)
@@ -61,7 +67,7 @@ class ProviderConfig:
     @classmethod
     def from_env(cls) -> ProviderConfig:
         """Load provider settings safely from process environment variables."""
-        _load_dotenv_if_present()
+        _load_dotenv_once()
         provider = os.getenv("AI_PROVIDER", "auto").strip().lower()
         if provider not in ("auto", "gemini", "ollama"):
             provider = "auto"
@@ -83,10 +89,8 @@ class ProviderConfig:
 
     def active_provider(self) -> str:
         """Return 'gemini' or 'ollama' based on configuration and available credentials."""
-        if self.provider == "gemini":
-            return "gemini"
-        if self.provider == "ollama":
-            return "ollama"
+        if self.provider in ("gemini", "ollama"):
+            return self.provider
         return "gemini" if self.gemini_api_key else "ollama"
 
 
@@ -99,26 +103,28 @@ def _post_json(
     retries: int = 1,
 ) -> dict[str, Any]:
     """Execute a JSON HTTP POST with bounded retry for transient upstream errors."""
-    body = json.dumps(payload).encode("utf-8")
+    body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    req_headers = {"Content-Type": "application/json", **headers}
     last_exc: Exception | None = None
 
     for attempt in range(retries + 1):
-        req = Request(url, data=body, headers={"Content-Type": "application/json", **headers})
+        req = Request(url, data=body, headers=req_headers)
         try:
             with urlopen(req, timeout=timeout) as response:
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             last_exc = exc
-            if exc.code in (429, 500, 502, 503, 504) and attempt < retries:
-                time.sleep(0.4 * (attempt + 1))
+            if exc.code in _TRANSIENT_HTTP_CODES and attempt < retries:
+                time.sleep(0.35 * (attempt + 1))
                 continue
             raise ProviderUnavailable(
-                f"AI provider returned HTTP {exc.code}. Your draft and turn were preserved."
+                f"AI provider returned HTTP {exc.code}. Your draft and turn were preserved.",
+                status_code=exc.code,
             ) from exc
         except (URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
             last_exc = exc
             if attempt < retries:
-                time.sleep(0.3 * (attempt + 1))
+                time.sleep(0.25 * (attempt + 1))
                 continue
             break
 
@@ -169,9 +175,11 @@ def _call_gemini(
     candidates = [config.gemini_model] + [
         m for m in _GEMINI_FALLBACK_MODELS if m != config.gemini_model
     ]
+    headers = {"x-goog-api-key": config.gemini_api_key}
     raw_response: dict[str, Any] | None = None
-    last_exc: Exception | None = None
-    for model_name in candidates:
+    last_exc: ProviderUnavailable | None = None
+
+    for idx, model_name in enumerate(candidates):
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model_name}:generateContent"
@@ -180,13 +188,18 @@ def _call_gemini(
             raw_response = _post_json(
                 url,
                 payload,
-                headers={"x-goog-api-key": config.gemini_api_key},
+                headers=headers,
                 timeout=config.timeout_seconds,
             )
             break
         except ProviderUnavailable as exc:
             last_exc = exc
-            continue
+            can_fallback = (
+                idx + 1 < len(candidates)
+                and (exc.status_code is None or exc.status_code in _MODEL_FALLBACK_CODES)
+            )
+            if not can_fallback:
+                raise
 
     if raw_response is None:
         raise last_exc or ProviderUnavailable(
@@ -254,8 +267,7 @@ def evaluate_turn(
         hints_used=hints_used,
         clarified=clarified,
     )
-    active = cfg.active_provider()
-    if active == "gemini":
+    if cfg.active_provider() == "gemini":
         return _call_gemini(system_prompt, history, cfg)
     return _call_ollama(system_prompt, history, cfg)
 
@@ -263,9 +275,7 @@ def evaluate_turn(
 def check_health(config: ProviderConfig | None = None) -> dict[str, Any]:
     """Return non-sensitive AI provider readiness status for the UI status badge."""
     cfg = config or ProviderConfig.from_env()
-    active = cfg.active_provider()
-
-    if active == "gemini":
+    if cfg.active_provider() == "gemini":
         ready = bool(cfg.gemini_api_key)
         return {
             "ready": ready,
@@ -279,9 +289,12 @@ def check_health(config: ProviderConfig | None = None) -> dict[str, Any]:
         }
 
     try:
-        with urlopen(f"{cfg.ollama_url}/api/tags", timeout=2) as response:
-            models = [m.get("name", "") for m in json.load(response).get("models", [])]
-        ready = any(name == cfg.ollama_model or name.startswith(f"{cfg.ollama_model}:") for name in models)
+        with urlopen(f"{cfg.ollama_url}/api/tags", timeout=1.5) as response:
+            models_data = json.load(response).get("models", ())
+        ready = any(
+            name == cfg.ollama_model or name.startswith(f"{cfg.ollama_model}:")
+            for name in (m.get("name", "") for m in models_data)
+        )
         return {
             "ready": ready,
             "provider": "ollama",

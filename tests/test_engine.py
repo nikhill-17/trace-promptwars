@@ -170,14 +170,13 @@ class EngineFlowTests(unittest.TestCase):
         self.assertEqual(v3["summary"]["label"], LABEL_GETTING_STARTED)
         self.assertIn("Worked solution", v3["messages"][-1]["text"])
 
-    def test_provider_failure_preserves_turn_and_history(self) -> None:
+    def test_provider_failure_preserves_turn_and_messages(self) -> None:
         state = create_run_state()
         with self.assertRaises(ProviderUnavailable):
             submit_turn(state, "low=0, high=8", evaluator=failing_evaluator)
 
         self.assertEqual(state["turns"], 0)
         self.assertEqual(state["hints"], 0)
-        self.assertEqual(state["history"], [])
         self.assertEqual(state["messages"], [])
         self.assertFalse(state["done"])
 

@@ -142,6 +142,72 @@ class ProviderTests(unittest.TestCase):
                 )
         self.assertNotIn("secret-gemini-key", str(ctx.exception))
 
+    def test_gemini_404_falls_back_while_403_fails_fast(self) -> None:
+        cfg = ProviderConfig(
+            provider="gemini",
+            gemini_api_key="secret-gemini-key",
+            gemini_model=DEFAULT_GEMINI_MODEL,
+            ollama_url="http://127.0.0.1:11434",
+            ollama_model="qwen2.5:3b",
+            timeout_seconds=15.0,
+        )
+        problem = get_default_problem()
+        reference = trace_binary_search(problem["array"], problem["target"])
+
+        # 403 must fail fast without cycling through fallback models.
+        err_403 = HTTPError("https://generativelanguage.googleapis.com", 403, "Forbidden", {}, io.BytesIO(b""))
+        with patch("tutor.providers.urlopen", side_effect=err_403) as mocked:
+            with self.assertRaises(ProviderUnavailable):
+                evaluate_turn(
+                    [{"role": "user", "content": "test"}],
+                    problem,
+                    reference,
+                    next_turn=1,
+                    hints_used=0,
+                    clarified=False,
+                    config=cfg,
+                )
+            self.assertEqual(mocked.call_count, 1)
+
+        # 404 falls back cleanly to the next Gemini model candidate.
+        err_404 = HTTPError("https://generativelanguage.googleapis.com", 404, "Not Found", {}, io.BytesIO(b""))
+        ok_resp = _FakeResponse(
+            {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": json.dumps(
+                                        {
+                                            "kind": "partial",
+                                            "misconception": "incomplete_trace",
+                                            "score": 5,
+                                            "message": "Good start.",
+                                            "evidence": "Initial bounds given.",
+                                            "next_step": "Compute mid.",
+                                        }
+                                    )
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        )
+        with patch("tutor.providers.urlopen", side_effect=[err_404, ok_resp]) as mocked:
+            res = evaluate_turn(
+                [{"role": "user", "content": "test"}],
+                problem,
+                reference,
+                next_turn=1,
+                hints_used=0,
+                clarified=False,
+                config=cfg,
+            )
+            self.assertEqual(mocked.call_count, 2)
+            self.assertEqual(res["score"], 5)
+
 
 if __name__ == "__main__":
     unittest.main()

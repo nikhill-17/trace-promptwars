@@ -2,6 +2,8 @@
   let runId = null;
   let busy = false;
   let ended = false;
+  let lastArrayKey = "";
+  let healthTimer = null;
 
   const $ = (selector) => document.querySelector(selector);
 
@@ -39,11 +41,14 @@
     return "Trace";
   }
 
-  function renderState(state) {
-    $("#target").textContent = String(state.problem.target);
-    const arrayEl = $("#array");
-    arrayEl.replaceChildren();
-    state.problem.array.forEach((value, idx) => {
+  function renderArrayIfChanged(problem) {
+    $("#target").textContent = String(problem.target);
+    const key = problem.array.join(",");
+    if (key === lastArrayKey) return;
+    lastArrayKey = key;
+
+    const fragment = document.createDocumentFragment();
+    problem.array.forEach((value, idx) => {
       const cell = document.createElement("div");
       cell.className = "cell";
       const strong = document.createElement("strong");
@@ -53,8 +58,13 @@
       indexLabel.className = "cell-index";
       indexLabel.textContent = String(idx);
       cell.append(strong, indexLabel);
-      arrayEl.append(cell);
+      fragment.append(cell);
     });
+    $("#array").replaceChildren(fragment);
+  }
+
+  function renderState(state) {
+    renderArrayIfChanged(state.problem);
 
     ended = Boolean(state.done);
     const maxTurns = state.limits ? state.limits.max_turns : 3;
@@ -65,8 +75,6 @@
     $("#hints").textContent = `${state.hints} / ${maxHints} hints`;
     $("#clarifications").textContent = `${state.clarified ? 1 : 0} / ${maxClarify} clarification`;
 
-    const messagesEl = $("#messages");
-    messagesEl.replaceChildren();
     const list = state.messages.length
       ? state.messages
       : [
@@ -77,6 +85,7 @@
           },
         ];
 
+    const msgFragment = document.createDocumentFragment();
     list.forEach((msg) => {
       const item = document.createElement("article");
       const extraClass =
@@ -107,13 +116,13 @@
       const body = document.createElement("div");
       body.textContent = msg.text;
       item.append(header, body);
-      messagesEl.append(item);
+      msgFragment.append(item);
     });
+    $("#messages").replaceChildren(msgFragment);
 
     $("#tutor-form").hidden = ended;
     const summaryEl = $("#summary");
     summaryEl.hidden = !ended;
-    summaryEl.replaceChildren();
 
     if (ended && state.summary) {
       const heading = document.createElement("h2");
@@ -140,7 +149,9 @@
       newRunBtn.addEventListener("click", () => startNewRun(true, "same"));
       actionRow.append(newRunBtn);
 
-      summaryEl.append(heading, labelBadge, reason, nextStep, actionRow);
+      summaryEl.replaceChildren(heading, labelBadge, reason, nextStep, actionRow);
+    } else {
+      summaryEl.replaceChildren();
     }
   }
 
@@ -192,6 +203,13 @@
     }
   }
 
+  function scheduleHealthRetry() {
+    if (healthTimer) clearTimeout(healthTimer);
+    healthTimer = setTimeout(() => {
+      if (!document.hidden) refreshHealth();
+    }, 30000);
+  }
+
   async function refreshHealth() {
     const pill = $("#connection");
     try {
@@ -199,11 +217,19 @@
       const data = await response.json();
       pill.textContent = data.message;
       pill.className = `pill ${data.ready ? "pill-ready" : "pill-offline"}`;
+      if (!data.ready) scheduleHealthRetry();
     } catch {
       pill.textContent = "Server unavailable";
       pill.className = "pill pill-offline";
+      scheduleHealthRetry();
     }
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && $("#connection").classList.contains("pill-offline")) {
+      refreshHealth();
+    }
+  });
 
   $("#tutor-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -224,6 +250,5 @@
   $("#default-problem").addEventListener("click", () => startNewRun(true, "default"));
 
   refreshHealth();
-  setInterval(refreshHealth, 15000);
   startNewRun(false, "default");
 })();

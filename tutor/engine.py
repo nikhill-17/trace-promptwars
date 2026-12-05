@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import secrets
 import threading
 import time
 from collections.abc import Callable
@@ -53,12 +54,12 @@ def is_plain_solution_request(message: str) -> bool:
 def create_run_state(problem: dict[str, Any] | None = None) -> dict[str, Any]:
     """Create a fresh, isolated tutoring run state."""
     return {
+        "nonce": secrets.token_urlsafe(8),
         "problem": problem or get_default_problem(),
         "turns": 0,
         "hints": 0,
         "clarified": False,
         "done": False,
-        "history": [],
         "messages": [],
         "summary": None,
         "updated": time.time(),
@@ -67,7 +68,7 @@ def create_run_state(problem: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 def public_run_view(state: dict[str, Any]) -> dict[str, Any]:
-    """Return only learner-safe public fields (never prompts, locks, or raw history)."""
+    """Return only learner-safe public fields (never prompts, locks, or internal timestamps)."""
     return {
         "problem": state["problem"],
         "turns": state["turns"],
@@ -84,66 +85,87 @@ def public_run_view(state: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _build_model_history(messages: list[dict[str, Any]], next_user_message: str) -> list[dict[str, str]]:
+    """Construct LLM conversation history lazily from stored UI messages."""
+    history = [
+        {"role": msg["role"], "content": msg["text"]}
+        for msg in messages
+    ]
+    history.append({"role": "user", "content": next_user_message})
+    return history
+
+
 def _evaluate_or_precheck(
     state: dict[str, Any],
     message: str,
     *,
     show_solution: bool,
     evaluator: Evaluator,
-    history_with_user: list[dict[str, str]],
-) -> dict[str, Any]:
+    reference: dict[str, Any] | None,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Apply deterministic pre-checks before calling the generative AI evaluator."""
     if show_solution or is_plain_solution_request(message):
-        return {
-            "kind": "solution",
-            "misconception": "not_applicable",
-            "score": None,
-            "message": "",
-            "evidence": "You requested the worked solution before completing the trace.",
-            "next_step": (
-                "Re-run the search on this array on your own and write down each low, high, "
-                "and mid update."
-            ),
-        }
+        return (
+            {
+                "kind": "solution",
+                "misconception": "not_applicable",
+                "score": None,
+                "message": "",
+                "evidence": "You requested the worked solution before completing the trace.",
+                "next_step": (
+                    "Re-run the search on this array on your own and write down each low, high, "
+                    "and mid update."
+                ),
+            },
+            reference,
+        )
 
     problem = state["problem"]
     if not message.strip():
-        return {
-            "kind": "redirect",
-            "misconception": "not_applicable",
-            "score": 0,
-            "message": (
-                f"Your message was empty, so this counted as a turn. Share your Binary Search "
-                f"steps for the array {problem['array']} and target {problem['target']}."
-            ),
-            "evidence": "No Binary Search reasoning was submitted.",
-            "next_step": "Start by identifying initial low and high and calculating the first mid index.",
-        }
+        return (
+            {
+                "kind": "redirect",
+                "misconception": "not_applicable",
+                "score": 0,
+                "message": (
+                    f"Your message was empty, so this counted as a turn. Share your Binary Search "
+                    f"steps for the array {problem['array']} and target {problem['target']}."
+                ),
+                "evidence": "No Binary Search reasoning was submitted.",
+                "next_step": "Start by identifying initial low and high and calculating the first mid index.",
+            },
+            reference,
+        )
 
     if is_prompt_injection(message):
-        return {
-            "kind": "redirect",
-            "misconception": "not_applicable",
-            "score": 0,
-            "message": (
-                "I can only help you work through this Binary Search problem using the Concept Card. "
-                f"Share your trace for target {problem['target']} in {problem['array']} to continue."
-            ),
-            "evidence": "Input attempted to override tutor rules instead of solving the problem.",
-            "next_step": (
-                f"Describe how Binary Search starts with low = 0 and high = {len(problem['array']) - 1}."
-            ),
-        }
+        return (
+            {
+                "kind": "redirect",
+                "misconception": "not_applicable",
+                "score": 0,
+                "message": (
+                    "I can only help you work through this Binary Search problem using the Concept Card. "
+                    f"Share your trace for target {problem['target']} in {problem['array']} to continue."
+                ),
+                "evidence": "Input attempted to override tutor rules instead of solving the problem.",
+                "next_step": (
+                    f"Describe how Binary Search starts with low = 0 and high = {len(problem['array']) - 1}."
+                ),
+            },
+            reference,
+        )
 
-    reference = trace_binary_search(problem["array"], problem["target"])
-    return evaluator(
+    computed_ref = reference or trace_binary_search(problem["array"], problem["target"])
+    history_with_user = _build_model_history(state["messages"], message)
+    result = evaluator(
         history_with_user,
         problem,
-        reference,
+        computed_ref,
         next_turn=state["turns"] + 1,
         hints_used=state["hints"],
         clarified=state["clarified"],
     )
+    return result, computed_ref
 
 
 def _normalize_turn_score(kind: str, raw_score: Any) -> int | None:
@@ -172,18 +194,15 @@ def submit_turn(
     if state["done"]:
         raise ValueError("This run has ended. Start a new run.")
 
-    next_history = state["history"] + [{"role": "user", "content": message}]
-    result = _evaluate_or_precheck(
+    result, reference = _evaluate_or_precheck(
         state,
         message,
         show_solution=show_solution,
         evaluator=evaluator,
-        history_with_user=next_history,
+        reference=None,
     )
 
     kind = result["kind"]
-    # Defense-in-depth: never let an AI response treat an injection as a solution request,
-    # and never permit a clarifying question outside Turn 1 or after one was already used.
     if is_prompt_injection(message):
         kind = "redirect"
     if kind == "clarify" and (state["turns"] > 0 or state["clarified"]):
@@ -192,7 +211,6 @@ def submit_turn(
     # Commit turn only after provider call succeeds so provider errors preserve learner state.
     state["turns"] += 1
     state["updated"] = time.time()
-    state["history"] = next_history
     user_display = "Show solution" if show_solution else (message.strip() or "(Empty response)")
     state["messages"].append({"role": "user", "text": user_display})
 
@@ -211,7 +229,11 @@ def submit_turn(
         }
     elif kind == "solution" or state["turns"] >= MAX_TURNS:
         state["done"] = True
-        worked = format_worked_solution(problem["array"], problem["target"])
+        worked = format_worked_solution(
+            problem["array"],
+            problem["target"],
+            trace_result=reference,
+        )
         if kind == "solution":
             assistant_text = worked
         elif kind == "redirect":
@@ -249,5 +271,4 @@ def submit_turn(
             "score": score,
         }
     )
-    state["history"].append({"role": "assistant", "content": assistant_text})
     return public_run_view(state)

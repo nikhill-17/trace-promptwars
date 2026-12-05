@@ -1,4 +1,4 @@
-"""Thread-safe run session store with TTL cleanup and optional HMAC token fallback."""
+"""Thread-safe run session store with O(1) LRU/TTL eviction and HMAC token support."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ MAX_SESSIONS = 1000
 
 
 class SessionStore:
-    """Manage active tutoring runs in memory with optional stateless HMAC persistence."""
+    """Manage active tutoring runs in O(1)-ordered memory with HMAC stateless recovery."""
 
     def __init__(self, secret: bytes | None = None, ttl_seconds: int = SESSION_TTL_SECONDS) -> None:
         env_secret = os.getenv("SESSION_SECRET", "").encode("utf-8")
@@ -30,13 +30,18 @@ class SessionStore:
         self._lock = threading.Lock()
 
     def _evict_expired_locked(self, now: float) -> None:
-        expired = [k for k, v in self._sessions.items() if now - v["updated"] > self._ttl]
-        for key in expired:
-            del self._sessions[key]
+        """Evict expired runs from front of insertion-ordered dict in O(1) amortized time."""
+        cutoff = now - self._ttl
+        while self._sessions:
+            oldest_key = next(iter(self._sessions))
+            if self._sessions[oldest_key]["updated"] > cutoff:
+                break
+            del self._sessions[oldest_key]
 
     def _encode_state(self, state: dict[str, Any]) -> str:
         """Serialize learner-safe run state into an HMAC-authenticated opaque token."""
         snapshot = {
+            "n": state["nonce"],
             "p": state["problem"],
             "t": state["turns"],
             "h": state["hints"],
@@ -46,7 +51,7 @@ class SessionStore:
             "s": state["summary"],
             "u": int(state["updated"]),
         }
-        raw = json.dumps(snapshot, separators=(",", ":"), sort_keys=True).encode("utf-8")
+        raw = json.dumps(snapshot, separators=(",", ":")).encode("utf-8")
         payload_b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
         sig = hmac.new(self._secret, payload_b64.encode("ascii"), hashlib.sha256).digest()
         sig_b64 = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
@@ -75,24 +80,15 @@ class SessionStore:
         if time.time() - snap.get("u", 0) > self._ttl:
             return None
 
-        messages = snap.get("m", [])
-        history = [
-            {
-                "role": msg["role"],
-                "content": msg["text"],
-            }
-            for msg in messages
-            if isinstance(msg, dict) and msg.get("role") in ("user", "assistant")
-        ]
         state = create_run_state(snap["p"])
         state.update(
             {
+                "nonce": snap.get("n", state["nonce"]),
                 "turns": int(snap["t"]),
                 "hints": int(snap["h"]),
                 "clarified": bool(snap["c"]),
                 "done": bool(snap["d"]),
-                "messages": messages,
-                "history": history,
+                "messages": snap.get("m", []),
                 "summary": snap.get("s"),
                 "updated": float(snap["u"]),
             }
@@ -127,14 +123,13 @@ class SessionStore:
             raise ValueError("Invalid practice mode")
         problem = self._resolve_problem(mode, previous)
         state = create_run_state(problem)
-        now = time.time()
+        now = state["updated"]
         token = self._encode_state(state)
         with self._lock:
             self._evict_expired_locked(now)
             if len(self._sessions) >= MAX_SESSIONS:
-                # Evict oldest entry when at capacity so legitimate new runs succeed.
-                oldest = min(self._sessions, key=lambda k: self._sessions[k]["updated"])
-                del self._sessions[oldest]
+                # Evict oldest entry in O(1) using insertion-ordered dict.
+                del self._sessions[next(iter(self._sessions))]
             self._sessions[token] = state
         return token, {"id": token, **public_run_view(state)}
 
@@ -146,14 +141,13 @@ class SessionStore:
             state = self._decode_state(token)
             if state is None:
                 raise ValueError("Run expired. Start a new run.")
-            with self._lock:
-                self._sessions[token] = state
 
         with state["lock"]:
             result = action(state)
             new_token = self._encode_state(state)
             with self._lock:
                 self._sessions.pop(token, None)
-                self._sessions[new_token] = state
+                if not state["done"]:
+                    self._sessions[new_token] = state
 
         return {"id": new_token, **result}
